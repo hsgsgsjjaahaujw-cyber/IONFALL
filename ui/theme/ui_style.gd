@@ -30,6 +30,7 @@ var font_body_bold: FontVariation
 var font_display: Font  ## Rajdhani SemiBold: headings, numbers, buttons
 var font_display_bold: Font
 var theme: Theme
+var _arabic_fallback: SystemFont
 
 var _hover_player: AudioStreamPlayer
 var _click_player: AudioStreamPlayer
@@ -38,10 +39,13 @@ var _click_player: AudioStreamPlayer
 func _ready() -> void:
 	if Platform.is_dedicated_server():
 		return
+	_arabic_fallback = SystemFont.new()
+	_arabic_fallback.font_names = PackedStringArray(
+		["Noto Naskh Arabic", "Noto Sans Arabic", "sans-serif"])
 	font_body = _variable(500)
 	font_body_bold = _variable(700)
-	font_display = load("res://ui/fonts/Rajdhani-SemiBold.ttf")
-	font_display_bold = load("res://ui/fonts/Rajdhani-Bold.ttf")
+	font_display = _with_arabic_fallback(load("res://ui/fonts/Rajdhani-SemiBold.ttf"))
+	font_display_bold = _with_arabic_fallback(load("res://ui/fonts/Rajdhani-Bold.ttf"))
 	theme = build()
 	get_tree().root.theme = theme
 	_hover_player = _ui_player(-14.0)
@@ -53,7 +57,17 @@ func _variable(weight: int) -> FontVariation:
 	var f := FontVariation.new()
 	f.base_font = load("res://ui/fonts/Exo2-Variable.ttf")
 	f.variation_opentype = {"wght": weight}
+	var fallbacks: Array[Font] = [_arabic_fallback]
+	f.fallbacks = fallbacks
 	return f
+
+
+## Bundled fonts have no Arabic glyphs; fall back to a system Arabic font.
+func _with_arabic_fallback(font: Font) -> Font:
+	if font is FontFile:
+		var fallbacks: Array[Font] = [_arabic_fallback]
+		(font as FontFile).fallbacks = fallbacks
+	return font
 
 
 # --- Style boxes ---
