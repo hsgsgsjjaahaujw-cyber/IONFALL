@@ -22,8 +22,8 @@ func _ready() -> void:
 	_camera.fov = 55.0
 	# Close enough that the player's chosen character reads big and
 	# clear in the middle of the lobby, city art behind them.
-	_camera.position = Vector3(0.0, 1.95, 5.9)
-	_camera.look_at(Vector3(0.0, 1.25, 0.0))
+	_camera.position = Vector3(0.0, 1.8, 6.6)
+	_camera.look_at(Vector3(0.0, 1.05, 0.0))
 	_camera.current = true
 	add_child(_camera)
 	_build_hero()
@@ -54,7 +54,7 @@ func _build_hero() -> void:
 			Profile.data.wardrobe())
 	_hero.hide_nameplate()
 	_hero.position = Vector3(0.0, 0.12, 0.0)
-	_hero.scale = Vector3.ONE * 1.15
+	_hero.scale = Vector3.ONE
 	_hero.rig.set_weapon(Loadouts.PRIMARIES[MatchConfig.profile_primary()].id)
 
 

@@ -100,9 +100,9 @@ func _build_stage() -> void:
 	rim.omni_range = 4.0
 	_stage.add_child(rim)
 	var camera := Camera3D.new()
-	camera.fov = 32.0
-	camera.transform = Transform3D.IDENTITY.looking_at(Vector3(0, -0.18, -3.9)) \
-			.translated(Vector3(0, 1.1, 3.9))
+	camera.fov = 38.0
+	camera.transform = Transform3D.IDENTITY.looking_at(Vector3(0, -0.12, -4.6)) \
+			.translated(Vector3(0, 1.05, 4.6))
 	camera.current = true
 	_stage.add_child(camera)
 
@@ -122,7 +122,9 @@ func close() -> void:
 
 func _process(delta: float) -> void:
 	if _preview != null:
-		_preview.rotation.y += delta * 0.5
+		# Gentle sway facing the camera: the whole warrior stays in
+		# frame and readable (a full spin hid the outfit half the time).
+		_preview.rotation.y = sin(Time.get_ticks_msec() * 0.00045) * 0.4
 	if _rig != null:
 		_rig.animate(_idle, delta, 1.8)
 
@@ -233,7 +235,7 @@ func _color_row(key: String) -> HFlowContainer:
 
 
 func _rebuild_preview() -> void:
-	var yaw := _preview.rotation.y if _preview != null else 0.4
+	var yaw := _preview.rotation.y if _preview != null else 0.0
 	if _preview != null:
 		_preview.queue_free()
 	_preview = Node3D.new()

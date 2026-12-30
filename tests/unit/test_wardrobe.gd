@@ -68,3 +68,26 @@ func test_trial_unlocks_everything() -> void:
 	assert_true(p.upgrade_weapon("pulse_rifle"), "trial upgrade works broke")
 	assert_eq(p.coins(), coins, "trial upgrade spends nothing")
 	assert_eq(Unlocks.level(), 99, "trial opens characters and colours")
+
+
+func test_outfit_pieces_fit_the_body() -> void:
+	# Regression (owner screenshots): pieces were giant slabs — pink wing
+	# boards wider than the body and a cape board through the torso. Every
+	# piece of every preset must now hug the ~1.8 m rig.
+	for preset: Dictionary in Wardrobe.PRESETS:
+		var visual := WardrobeVisual.new()
+		add_child_autofree(visual)
+		visual.apply_look(preset.look)
+		assert_gt(visual.get_child_count(), 20, "warrior outfit built for %s" % preset.id)
+		for child in visual.get_children():
+			var mi := child as MeshInstance3D
+			var aabb := mi.get_aabb()
+			var half := aabb.size * 0.5
+			assert_lt(absf(mi.position.x) + half.x, 0.62,
+					"%s piece stays within body width" % preset.id)
+			assert_between(mi.position.y - half.y, -0.05, 2.0,
+					"%s piece within body height" % preset.id)
+			# No big flat board: a wide piece must be thin cloth behind
+			# the back (cape/wings), never across the front.
+			if aabb.size.x > 0.3 and aabb.size.y > 0.3:
+				assert_lt(mi.position.z, 0.0, "%s big panel hangs behind" % preset.id)
