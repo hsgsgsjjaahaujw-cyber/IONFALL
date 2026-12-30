@@ -16,8 +16,11 @@ extends Node3D
 const RUNNERS := 4
 
 var _camera := Camera3D.new()
-var _hero: PlayerVisual
-var _runners: Array[PlayerVisual] = []
+## The hero and the background runners are the human character now
+## (HumanCharacter, Idle/Run animations); the rig robot remains only
+## as a fallback if the shipped model cannot load.
+var _hero: Node3D
+var _runners: Array[Node3D] = []
 var _blobs := BlobShadows.new()
 var _time: float = 0.0
 ## Player-chosen hero facing (radians about Y) and how much of the idle
@@ -64,12 +67,19 @@ func _ready() -> void:
 	add_child(_camera)
 	_build_hero()
 	for i in RUNNERS:
-		var v := PlayerVisual.new()
-		add_child(v)
-		v.setup("", true, PlayerVisual.BOT_COLORS[i % PlayerVisual.BOT_COLORS.size()], i, "",
-				false, Wardrobe.bot_look(100 + i, Profile.data.wardrobe()))
-		v.hide_nameplate()
-		_runners.append(v)
+		var look := Wardrobe.bot_look(100 + i, Profile.data.wardrobe())
+		# Alternate the two bodies so both show in the lobby.
+		look = Wardrobe.with_body(look, "hair" if i % 2 == 0 else "masked")
+		var runner: Node3D = HumanCharacter.create(look, "Run")
+		if runner == null:
+			var v := PlayerVisual.new()
+			v.setup("", true,
+					PlayerVisual.BOT_COLORS[i % PlayerVisual.BOT_COLORS.size()], i, "",
+					false, look)
+			v.hide_nameplate()
+			runner = v
+		add_child(runner)
+		_runners.append(runner)
 	_blobs.floor_at_feet = true
 	add_child(_blobs)
 	Profile.changed.connect(_build_hero)
@@ -77,24 +87,28 @@ func _ready() -> void:
 	_process(0.0)
 
 
-## The player's character in their current suit + wardrobe look, idle on
-## a glowing podium. Rebuilt whenever the profile changes (shop/wardrobe).
+## The player's human character in their current suit + wardrobe look,
+## idling on a glowing podium. Rebuilt whenever the profile changes
+## (shop/wardrobe/body pick), so a new suit or body shows at once.
 func _build_hero() -> void:
 	if _hero != null:
 		_hero.queue_free()
-	_hero = PlayerVisual.new()
+	_hero = HumanCharacter.create(Profile.data.wardrobe(), "Idle")
+	if _hero == null:
+		var v := PlayerVisual.new()
+		var style: String = CharacterRig.SELECTABLE[MatchConfig.profile_character()]
+		var color := PlayerVisual.color_for(0, MatchConfig.profile_color())
+		v.setup("", false, color, 0, style, MatchConfig.profile_color() >= 16,
+				Profile.data.wardrobe())
+		v.hide_nameplate()
+		v.rig.set_weapon(Loadouts.PRIMARIES[MatchConfig.profile_primary()].id)
+		_hero = v
 	add_child(_hero)
-	var style: String = CharacterRig.SELECTABLE[MatchConfig.profile_character()]
-	var color := PlayerVisual.color_for(0, MatchConfig.profile_color())
-	_hero.setup("", false, color, 0, style, MatchConfig.profile_color() >= 16,
-			Profile.data.wardrobe())
-	_hero.hide_nameplate()
 	_hero.position = Vector3(0.0, 0.12, 0.0)
 	_hero.scale = Vector3.ONE
 	# A rebuilt hero (new skin/wardrobe) keeps the facing the player
 	# turned it to instead of snapping back to the camera.
 	_hero.rotation.y = _hero_rotation_y()
-	_hero.rig.set_weapon(Loadouts.PRIMARIES[MatchConfig.profile_primary()].id)
 
 
 func _process(delta: float) -> void:
@@ -104,26 +118,33 @@ func _process(delta: float) -> void:
 	# gone and the hero holds the facing the player chose.
 	if _hero != null:
 		_hero.rotation.y = _hero_rotation_y()
-		var idle := PlayerSimState.new()
-		idle.position = _hero.position
-		idle.alive = true
-		idle.move_state = PlayerSimState.Move.GROUND
-		_hero.update_from(null, idle, 1.0, _time)
-		_hero.position = Vector3(0.0, 0.12, 0.0)
-		_hero.rotation.y = _hero_rotation_y()
+		if _hero is PlayerVisual:
+			var idle := PlayerSimState.new()
+			idle.position = _hero.position
+			idle.alive = true
+			idle.move_state = PlayerSimState.Move.GROUND
+			(_hero as PlayerVisual).update_from(null, idle, 1.0, _time)
+			_hero.position = Vector3(0.0, 0.12, 0.0)
+			_hero.rotation.y = _hero_rotation_y()
 	# Dressed bots lap the plaza behind the hero.
 	for i in _runners.size():
 		var dir := 1.0 if i % 2 == 0 else -1.0
 		var r := 5.5 + 1.3 * i
 		var w := 4.5 / r * dir
 		var t := _time * w + i * 1.7
-		var s := PlayerSimState.new()
-		s.position = Vector3(cos(t) * r, 0.0, -2.5 + sin(t) * r * 0.45)
-		s.velocity = Vector3(-sin(t) * r, 0.0, cos(t) * r * 0.45) * w
-		s.yaw = atan2(s.velocity.x, s.velocity.z) + PI
-		s.move_state = PlayerSimState.Move.GROUND
-		s.alive = true
-		_runners[i].update_from(null, s, 1.0, _time)
+		var pos := Vector3(cos(t) * r, 0.0, -2.5 + sin(t) * r * 0.45)
+		var vel := Vector3(-sin(t) * r, 0.0, cos(t) * r * 0.45) * w
+		if _runners[i] is PlayerVisual:
+			var s := PlayerSimState.new()
+			s.position = pos
+			s.velocity = vel
+			s.yaw = atan2(vel.x, vel.z) + PI
+			s.move_state = PlayerSimState.Move.GROUND
+			s.alive = true
+			(_runners[i] as PlayerVisual).update_from(null, s, 1.0, _time)
+		else:
+			_runners[i].position = pos
+			_runners[i].rotation.y = atan2(vel.x, vel.z)
 	if _blobs.visible:
 		var feet := PackedVector3Array()
 		for v in _runners:

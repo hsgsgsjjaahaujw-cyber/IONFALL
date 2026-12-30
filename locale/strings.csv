@@ -696,3 +696,6 @@ MAP_VILLAGE_COMBAT,Mid-range · alleys & fields,قتال متوسط · أزقة 
 MAP_STATION_COMBAT,Close quarters · decks & bridges,قتال قريب · منصات وجسور
 MAP_SPIRE_COMBAT,Long sightlines · open platform,خطوط رؤية طويلة · منصة مفتوحة
 MAP_FOUNDRY_COMBAT,Close quarters · catwalks & loading bays,قتال قريب · ممرات علوية وساحات تحميل
+WARDROBE_BODY,Body,الجسم
+WARDROBE_BODY_MASKED,Masked warrior,المحارب المقنّع
+WARDROBE_BODY_HAIR,Athlete (hair),الرياضي (شعر ظاهر)

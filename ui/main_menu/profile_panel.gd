@@ -187,23 +187,28 @@ func _build_stage() -> void:
 	_stage.add_child(camera)
 
 
-## The player's character in their current skin, clothes and adopted
-## weapon — the same build the lobby hero and wardrobe preview use.
+## The player's human character in their current body and suit —
+## the same build the lobby hero and wardrobe preview use.
 func _rebuild_preview() -> void:
 	if _preview != null:
 		_preview.queue_free()
 	_preview = Node3D.new()
 	_stage.add_child(_preview)
-	var style: String = CharacterRig.SELECTABLE[MatchConfig.profile_character()]
-	_rig = CharacterRig.create(style)
-	if _rig is MeshyRig:
-		(_rig as MeshyRig).full_detail = true
-	_preview.add_child(_rig)
-	_rig.setup(PlayerVisual.color_for(0, MatchConfig.profile_color()))
-	_rig.set_weapon(Loadouts.PRIMARIES[MatchConfig.profile_primary()].id)
-	var clothes := WardrobeVisual.new()
-	clothes.apply_look(Profile.data.wardrobe())
-	_preview.add_child(clothes)
+	_rig = null
+	var human := HumanCharacter.create(Profile.data.wardrobe(), "Idle")
+	if human != null:
+		_preview.add_child(human)
+	else:
+		var style: String = CharacterRig.SELECTABLE[MatchConfig.profile_character()]
+		_rig = CharacterRig.create(style)
+		if _rig is MeshyRig:
+			(_rig as MeshyRig).full_detail = true
+		_preview.add_child(_rig)
+		_rig.setup(PlayerVisual.color_for(0, MatchConfig.profile_color()))
+		_rig.set_weapon(Loadouts.PRIMARIES[MatchConfig.profile_primary()].id)
+		var clothes := WardrobeVisual.new()
+		clothes.apply_look(Profile.data.wardrobe())
+		_preview.add_child(clothes)
 
 
 func _process(delta: float) -> void:

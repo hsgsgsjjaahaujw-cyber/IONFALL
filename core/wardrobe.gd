@@ -26,6 +26,17 @@ extends RefCounted
 ## Unlocks.level.
 const TRIAL_UNLOCK_ALL := true
 
+## Human bodies the suits dress (presentation/HumanCharacter): the
+## masked warrior and the bare-headed athlete, generated characters
+## shipped as base64 GLB. The look's optional "body" key picks one;
+## absent means DEFAULT_BODY, so older saves, presets and bot looks
+## compare equal after normalize() (same trick as piece_colors).
+const BODIES := [
+	{"id": "masked", "name": "WARDROBE_BODY_MASKED"},
+	{"id": "hair", "name": "WARDROBE_BODY_HAIR"},
+]
+const DEFAULT_BODY := "masked"
+
 const SLOTS := ["head", "top", "pants", "shoes", "gloves", "backpack"]
 const SLOT_KEYS := {
 	"head": "WARDROBE_HEAD", "top": "WARDROBE_TOP", "pants": "WARDROBE_PANTS",
@@ -225,6 +236,9 @@ static func normalize(look: Variant) -> Dictionary:
 	for n: Dictionary in NEON:
 		if n.id == neon_id:
 			out.neon = neon_id
+	var body_id := str(look.get("body", ""))
+	if body_id != DEFAULT_BODY and _is_body_id(body_id):
+		out["body"] = body_id
 	var raw_colors: Variant = look.get("piece_colors", {})
 	if raw_colors is Dictionary:
 		var clean_colors: Dictionary = {}
@@ -250,6 +264,29 @@ static func normalize(look: Variant) -> Dictionary:
 		if not clean_locks.is_empty():
 			out["color_locks"] = clean_locks
 	return out
+
+
+static func _is_body_id(id: String) -> bool:
+	for b: Dictionary in BODIES:
+		if b.id == id:
+			return true
+	return false
+
+
+## The human body a look wears ("masked" unless it picked "hair").
+static func body_of(look: Dictionary) -> String:
+	var id := str(look.get("body", ""))
+	return id if _is_body_id(id) else DEFAULT_BODY
+
+
+## A copy of `look` on body `body_id` (the key is omitted for the
+## default body, keeping older saves and presets byte-identical).
+static func with_body(look: Dictionary, body_id: String) -> Dictionary:
+	var out := normalize(look)
+	out.erase("body")
+	if body_id != DEFAULT_BODY and _is_body_id(body_id):
+		out["body"] = body_id
+	return normalize(out)
 
 
 static func _is_color_id(id: String) -> bool:

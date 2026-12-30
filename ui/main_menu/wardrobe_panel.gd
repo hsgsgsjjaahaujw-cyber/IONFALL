@@ -157,6 +157,7 @@ func _rebuild() -> void:
 	_rebuild_preview()
 	for child in _column.get_children():
 		child.queue_free()
+	_body_section()
 	_column.add_child(MenuKit.section("WARDROBE_SETS"))
 	var sets := GridContainer.new()
 	sets.columns = 3
@@ -175,7 +176,10 @@ func _rebuild() -> void:
 		var preset_id: String = preset.id
 		b.pressed.connect(func() -> void:
 			var p := Wardrobe.preset(preset_id)
-			_look = Wardrobe.normalize(p.look)
+			# A ready-made suit dresses the body the player picked;
+			# it does not swap the body under them.
+			_look = Wardrobe.with_body(Wardrobe.normalize(p.look),
+					Wardrobe.body_of(_look))
 			if not str(p.outfit).is_empty():
 				Outfits.wear(str(p.outfit))
 			_apply())
@@ -460,22 +464,48 @@ func _set_status(key: String, arg: String = "") -> void:
 		_status_label.visible = true
 
 
+## Pick the human body the suits dress; saved in the look at once
+## and shown in the preview, the lobby and the profile.
+func _body_section() -> void:
+	_column.add_child(MenuKit.section("WARDROBE_BODY"))
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 8)
+	row.add_theme_constant_override("v_separation", 8)
+	_column.add_child(row)
+	for body: Dictionary in Wardrobe.BODIES:
+		var selected: bool = Wardrobe.body_of(_look) == body.id
+		var b := UiStyle.menu_button(body.name,
+				&"PrimaryButton" if selected else &"GhostButton")
+		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.custom_minimum_size = Vector2(300, 60)
+		var body_id: String = body.id
+		b.pressed.connect(func() -> void:
+			_look = Wardrobe.with_body(_look, body_id)
+			_apply())
+		row.add_child(b)
+
+
 func _rebuild_preview() -> void:
 	var yaw := _preview.rotation.y if _preview != null else 0.0
 	if _preview != null:
 		_preview.queue_free()
 	_preview = Node3D.new()
 	_stage.add_child(_preview)
-	var style: String = CharacterRig.SELECTABLE[MatchConfig.profile_character()]
-	_rig = CharacterRig.create(style)
-	if _rig is MeshyRig:
-		(_rig as MeshyRig).full_detail = true
-	_preview.add_child(_rig)
-	_rig.setup(PlayerVisual.color_for(0, MatchConfig.profile_color()))
-	_rig.set_weapon(Loadouts.PRIMARIES[MatchConfig.profile_primary()].id)
-	var clothes := WardrobeVisual.new()
-	clothes.apply_look(_look)
-	_preview.add_child(clothes)
+	_rig = null
+	var human := HumanCharacter.create(_look, "Idle")
+	if human != null:
+		_preview.add_child(human)
+	else:
+		var style: String = CharacterRig.SELECTABLE[MatchConfig.profile_character()]
+		_rig = CharacterRig.create(style)
+		if _rig is MeshyRig:
+			(_rig as MeshyRig).full_detail = true
+		_preview.add_child(_rig)
+		_rig.setup(PlayerVisual.color_for(0, MatchConfig.profile_color()))
+		_rig.set_weapon(Loadouts.PRIMARIES[MatchConfig.profile_primary()].id)
+		var clothes := WardrobeVisual.new()
+		clothes.apply_look(_look)
+		_preview.add_child(clothes)
 	_preview.rotation.y = yaw
 
 
