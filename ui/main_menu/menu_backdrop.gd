@@ -1,3 +1,4 @@
+class_name MenuBackdrop
 extends Node3D
 ## Main-menu backdrop (MX1): generated violet war-city art with NO
 ## character in it (ui/art/lobby_bg.b64, decoded at runtime) on a
@@ -6,6 +7,10 @@ extends Node3D
 ## wardrobe look they chose, rebuilt whenever the profile changes
 ## (outfit/wardrobe/weapon picks all save through Profile.changed),
 ## with a few dressed bots running laps behind.
+## The player can turn the hero a full circle (drag on the hero area
+## or the rotate buttons, wired in main_menu); the idle sway fades out
+## once they do, so the character stays where they left it, and the
+## chosen skin is untouched — rotation is presentation only.
 ## Presentation only.
 
 const RUNNERS := 4
@@ -15,6 +20,37 @@ var _hero: PlayerVisual
 var _runners: Array[PlayerVisual] = []
 var _blobs := BlobShadows.new()
 var _time: float = 0.0
+## Player-chosen hero facing (radians about Y) and how much of the idle
+## sway is mixed in: 1 at rest, fading to 0 after a manual turn.
+var _hero_yaw: float = 0.0
+var _sway_amount: float = 1.0
+var _sway_target: float = 1.0
+
+
+## Turn the hero by `delta_yaw` radians (drag / rotate buttons). The
+## sway fades out so the character holds the new facing for inspection.
+func rotate_hero(delta_yaw: float) -> void:
+	_hero_yaw = wrapf(_hero_yaw + delta_yaw, -PI, PI)
+	_sway_target = 0.0
+	if _hero != null:
+		_hero.rotation.y = _hero_rotation_y()
+
+
+## Face the camera again and bring the idle sway back (Home button).
+func reset_hero_rotation() -> void:
+	_hero_yaw = 0.0
+	_sway_target = 1.0
+	if _hero != null:
+		_hero.rotation.y = _hero_rotation_y()
+
+
+## The player-chosen facing, without the idle sway.
+func hero_yaw() -> float:
+	return _hero_yaw
+
+
+func _hero_rotation_y() -> float:
+	return _hero_yaw + sin(_time * 0.35) * 0.45 * _sway_amount
 
 
 func _ready() -> void:
@@ -55,21 +91,26 @@ func _build_hero() -> void:
 	_hero.hide_nameplate()
 	_hero.position = Vector3(0.0, 0.12, 0.0)
 	_hero.scale = Vector3.ONE
+	# A rebuilt hero (new skin/wardrobe) keeps the facing the player
+	# turned it to instead of snapping back to the camera.
+	_hero.rotation.y = _hero_rotation_y()
 	_hero.rig.set_weapon(Loadouts.PRIMARIES[MatchConfig.profile_primary()].id)
 
 
 func _process(delta: float) -> void:
 	_time += delta
-	# Slow hero turntable sway, never fully turning away.
+	_sway_amount = move_toward(_sway_amount, _sway_target, delta * 2.0)
+	# Slow hero turntable sway at rest; after a manual turn the sway is
+	# gone and the hero holds the facing the player chose.
 	if _hero != null:
-		_hero.rotation.y = sin(_time * 0.35) * 0.45
+		_hero.rotation.y = _hero_rotation_y()
 		var idle := PlayerSimState.new()
 		idle.position = _hero.position
 		idle.alive = true
 		idle.move_state = PlayerSimState.Move.GROUND
 		_hero.update_from(null, idle, 1.0, _time)
 		_hero.position = Vector3(0.0, 0.12, 0.0)
-		_hero.rotation.y = sin(_time * 0.35) * 0.45
+		_hero.rotation.y = _hero_rotation_y()
 	# Dressed bots lap the plaza behind the hero.
 	for i in _runners.size():
 		var dir := 1.0 if i % 2 == 0 else -1.0

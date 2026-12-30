@@ -179,11 +179,11 @@ func _outfit_card(o: Dictionary, selected: String) -> Control:
 	accent.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	swatch.add_child(accent)
 	box.add_child(UiStyle.label(o.name, &"HeaderLabel", HORIZONTAL_ALIGNMENT_CENTER))
-	var rarity := Outfits.rarity_key(o)
-	if not rarity.is_empty():
-		var rarity_label := UiStyle.label(rarity, &"DimLabel", HORIZONTAL_ALIGNMENT_CENTER)
-		rarity_label.add_theme_color_override("font_color", o.accent)
-		box.add_child(rarity_label)
+	# Every suit shows its rarity (common included), in the rarity colour.
+	var rarity_label := UiStyle.label(Outfits.rarity_key(o), &"DimLabel",
+			HORIZONTAL_ALIGNMENT_CENTER)
+	rarity_label.add_theme_color_override("font_color", Outfits.rarity_color(o))
+	box.add_child(rarity_label)
 	var owned := Profile.data.owns_outfit(o.id)
 	var wearing: bool = selected == o.id
 	var price := int(o.price)

@@ -631,3 +631,68 @@ WARDROBE_SET_VIOLET_SILVER,Violet Silver set,طقم الدرع البنفسجي 
 WARDROBE_SET_MX1_FALCON,MX1 Falcon set,طقم صقر MX1
 WARDROBE_SET_NINJA,Black Ninja set,طقم النينجا الأسود
 WARDROBE_SET_GOLDEN_KNIGHT,Golden Knight set,طقم الفارس الذهبي
+PROFILE_ACCOUNT_ID,Account ID: %s,معرّف الحساب: %s
+PROFILE_COPY_ID,Copy,نسخ
+PROFILE_COPIED,Copied!,تم النسخ!
+PROFILE_BG,Profile background,خلفية الملف
+PROFILE_BG_LOBBY,War city lobby,لوبي مدينة الحرب
+PROFILE_BG_CITY,War City,مدينة الحرب
+PROFILE_BG_VILLAGE,The Village,القرية
+PROFILE_BG_DESERT,Sand Valley,وادي الرمال
+PROFILE_BG_SNOW,Ice Base,القاعدة الجليدية
+PROFILE_BG_EVENT,Shadow event,حدث الظلال
+RARITY_COMMON,Common,عادي
+SKIN_DEFAULT,Standard Issue,الأساسي
+SKIN_VIOLET,Royal Violet,بنفسجي ملكي
+SKIN_GOLD,Royal Gold,ذهبي ملكي
+SKIN_RED,Crimson Fury,أحمر ناري
+SKIN_BLUE,Ion Blue,أزرق أيوني
+LOBBY_WEAPON_SKIN,Weapon skin,سكن السلاح
+LOBBY_WEAPON_PREVIEW,Preview: %s · %s,معاينة: %s · %s
+LOBBY_WEAPON_PREVIEW_NONE,No 3D model yet — the skin tints the card icon.,لا نموذج ثلاثي بعد — السكن يلوّن أيقونة البطاقة.
+LOBBY_WEEKLY_TITLE,Weekly missions,المهام الأسبوعية
+LOBBY_WEEKLY_SUB,Bigger rewards — progress and claims reset every week,مكافآت أكبر — التقدّم والاستلام يتجددان كل أسبوع
+WARDROBE_HAIR_SHORT,Short hair,شعر قصير
+WARDROBE_HAIR_WHITE,White hair,شعر أبيض
+WARDROBE_HAIR_LONG,Long hair,شعر طويل
+WARDROBE_MOHAWK,Mohawk,موهوك
+WARDROBE_PIECE_COLORS,Piece colours,ألوان القطع
+WARDROBE_PIECE_COLORS_HINT,"Pick a piece, then its main/detail colour. Locked pieces keep their colours when you apply a uniform colour.",اختر قطعة ثم لونها الأساسي/الثانوي. القطع المستثناة تحتفظ بألوانها عند تطبيق اللون الموحد.
+WARDROBE_LOCKED,locked,مستثناة
+WARDROBE_LOCK_PIECE,Exclude %s from uniform colour,استثناء %s من اللون الموحد
+WARDROBE_UNLOCK_PIECE,Include %s in uniform colour,إلغاء استثناء %s من اللون الموحد
+WARDROBE_CLEAR_PIECE_COLOR,Clear piece colour,إلغاء لون القطعة
+WARDROBE_UNIFORM_MAIN,Uniform main colour,لون موحد أساسي
+WARDROBE_UNIFORM_ACCENT,Uniform detail colour,لون موحد ثانوي
+WARDROBE_CUSTOM_SETS,My saved sets,أطقمي المحفوظة
+WARDROBE_CUSTOM_NAME_HINT,Set name…,اسم الطقم…
+WARDROBE_CUSTOM_SAVE,Save set,حفظ الطقم
+WARDROBE_CUSTOM_DELETE,Delete,حذف
+WARDROBE_CUSTOM_EMPTY,No saved sets yet — dress up and save your look.,لا أطقم محفوظة بعد — نسّق مظهرك واحفظه.
+WARDROBE_CUSTOM_COUNT,%d / %d saved sets,%d / %d أطقم محفوظة
+WARDROBE_CUSTOM_SAVED,Saved set: %s,حُفظ الطقم: %s
+WARDROBE_CUSTOM_LOADED,Wearing set: %s,ترتدي الآن طقم: %s
+WARDROBE_CUSTOM_DELETED,Deleted set: %s,حُذف الطقم: %s
+WARDROBE_CUSTOM_FULL,Set list is full (12) — delete one or reuse a name.,قائمة الأطقم ممتلئة (12) — احذف طقمًا أو استعمل اسمًا موجودًا.
+WARDROBE_CUSTOM_NAME_NEEDED,Type a name for the set first.,اكتب اسمًا للطقم أولًا.
+WARDROBE_CUSTOM_FAILED,Could not delete that set.,تعذّر حذف هذا الطقم.
+LOBBY_ROTATE_HINT,Drag to rotate,اسحب لتدوير الشخصية
+LOBBY_ROTATE_LEFT,Rotate left,تدوير لليسار
+LOBBY_ROTATE_RIGHT,Rotate right,تدوير لليمين
+LOBBY_PLAY_BOTS_SUB,Offline on this device,أوفلاين على هذا الجهاز
+LOBBY_PLAY_PRIVATE,Private with friends,مباراة خاصة مع الأصدقاء
+LOBBY_PLAY_PRIVATE_SUB,Friends on your Wi-Fi — host or join,أصدقاء على الواي فاي نفسه — استضف أو انضم
+LOBBY_PLAY_PRIVATE_SUB_ONLINE,Wi-Fi or invite code — host or join,واي فاي أو كود دعوة — استضف أو انضم
+LOBBY_PLAY_ONLINE_SUB,Needs the online server — coming later,يحتاج سيرفر الأونلاين — قادم لاحقًا
+LOBBY_PRIVATE_NOTE,"Hosting opens a lobby and shows your LAN address. Friends on the same Wi-Fi find it under Join, or type your address.",الاستضافة تفتح ردهة وتعرض عنوانك على الشبكة المحلية. الأصدقاء على الواي فاي نفسه يجدونها في الانضمام أو يكتبون عنوانك.
+LOBBY_PRIVATE_NOTE_ONLINE,"Hosting opens a lobby and shows your LAN address, or host with an invite code for friends anywhere. Friends join from Join, or type your address or code.",الاستضافة تفتح ردهة وتعرض عنوانك على الشبكة المحلية، أو استضف بكود دعوة لأصدقاء في أي مكان. الأصدقاء ينضمون من الانضمام أو يكتبون عنوانك أو الكود.
+LOBBY_PRIVATE_WEB_NOTE,Browsers can't host — join a friend's game instead.,المتصفح لا يستضيف — انضم إلى لعبة صديق بدلًا من ذلك.
+LOBBY_HOST_INVITE,Host with invite code,استضافة بكود دعوة
+LOBBY_PRIVATE_HINT,"Host to open your lobby, or Join to enter a friend's address.",استضف لفتح ردتك، أو انضم لإدخال عنوان صديق.
+MAP_SIZE_SHORT,%d×%d m,%d×%d م
+MAP_AREA,%d×%d m · ≈%d m²,%d×%d م · ≈%d م²
+MAP_CITY_COMBAT,Mid-range · streets & rooftops,قتال متوسط · شوارع وأسطح
+MAP_VILLAGE_COMBAT,Mid-range · alleys & fields,قتال متوسط · أزقة وحقول
+MAP_STATION_COMBAT,Close quarters · decks & bridges,قتال قريب · منصات وجسور
+MAP_SPIRE_COMBAT,Long sightlines · open platform,خطوط رؤية طويلة · منصة مفتوحة
+MAP_FOUNDRY_COMBAT,Close quarters · catwalks & loading bays,قتال قريب · ممرات علوية وساحات تحميل

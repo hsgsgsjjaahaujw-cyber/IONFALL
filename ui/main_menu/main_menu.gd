@@ -2,12 +2,16 @@ extends Control
 ## Main menu, full screen over the station backdrop. Every visible string is
 ## a translation key (PLAN §3.16).
 ##
-## Home: the title, the player card with Settings and Quit at the top, and
-## three big cards along the bottom: Single Player, Host Game, Join Game.
-## Each opens its own screen: Single Player picks map, mode and duration;
-## Host picks LAN or internet and opens the lobby; Join lists LAN and online
-## games next to a box for an address or invite code. Back and Escape return
-## home.
+## Home: the MX1 lobby — player card and currencies on top, a side rail
+## of screens, the player's own 3D hero centre-stage (drag on the hero
+## area, or the rotate buttons under it, to turn the character), and
+## Start battle. The battle screen offers three honest choices: bots
+## offline (plays now), a private match with friends (the real LAN
+## host/join paths, plus EOS invite-code hosting where that backend is
+## available), and online, shown disabled until its server exists.
+## Host picks LAN or internet and opens the lobby; Join lists LAN and
+## online games next to a box for an address or invite code. Back and
+## Escape return home.
 ##
 ## Quick test launches (desktop): `-- --play`, `-- --host` (straight into a
 ## hosted match), `-- --lobby [--online]` (a hosted lobby), `-- --join
@@ -25,8 +29,12 @@ const CARD_DESKTOP := Vector2(300, 150)
 const HOST_CARD_DESKTOP := Vector2(380, 190)
 
 enum Page { HOME, SOLO, HOST, JOIN }
+## The battle screen's three choices. Online is not a value: its card
+## stays disabled until the online server exists.
+enum BattleKind { BOTS, PRIVATE }
 
 @onready var _version_label: Label = %VersionLabel
+@onready var _backdrop: MenuBackdrop = $Backdrop
 
 static var _quick_launched: bool = false
 var _page: int = Page.HOME
@@ -67,6 +75,15 @@ var _coins_button: Button
 var _settings := SettingsMenu.new()
 var _quit_panel: Control  ## "Quit IONFALL?", from Back on the home page
 var _update_notice: UpdateNotice
+var _hero_dragging: bool = false  ## a press started on the hero area
+var _battle_kind: int = BattleKind.BOTS
+var _battle_tiles: Array[MenuTile] = []  ## bots / private cards
+var _private_row: HBoxContainer  ## host/join actions, private only
+var _options_row: HBoxContainer  ## mode + duration chips (bots only)
+var _bot_options_row: HBoxContainer  ## bots/difficulty/FF (bots only)
+var _start_button: Button  ## starts bots, or hosts the private lobby
+var _watch_button: Button
+var _map_detail: Label  ## selected map: blurb, area, combat type
 
 
 func _ready() -> void:
@@ -214,15 +231,15 @@ func _build_home() -> void:
 	rail.alignment = BoxContainer.ALIGNMENT_CENTER
 	body.add_child(rail)
 	var rail_items := [
-		["LOBBY_HOME", func() -> void: pass, true],
+		["LOBBY_HOME", _go_home, true],
 		["WARDROBE_TITLE", _wardrobe_panel.open, false],
 		["SHOP_TITLE", _shop_panel.open, false],
 		["LOBBY_PASS", func() -> void: _lobby_panels[2].open(), false],
 		["LOBBY_MISSIONS", func() -> void: _lobby_panels[3].open(), false],
-		["LOBBY_EVENTS", func() -> void: _lobby_panels[3].open(), false],
+		["LOBBY_EVENTS", _show_event_info, false],
 		["LOBBY_WEAPONS", func() -> void: _lobby_panels[0].open(), false],
 		["LOBBY_INVENTORY", func() -> void: _lobby_panels[1].open(), false],
-		["LOBBY_FRIENDS", func() -> void: _show_status(tr("LOBBY_FRIENDS_SOON")), false],
+		["LOBBY_FRIENDS", func() -> void: _show_status(tr("LOBBY_FRIENDS_SOON"), UiStyle.ACCENT), false],
 		["MENU_SETTINGS", _settings.open, false],
 	]
 	for item in rail_items:
@@ -232,10 +249,44 @@ func _build_home() -> void:
 		b.pressed.connect(item[1])
 		rail.add_child(b)
 	# Centre stays open: the hero character stands there (backdrop).
-	var centre := Control.new()
+	# Dragging on that area turns the hero; the row under it has the
+	# same turn on buttons for anyone who does not find the drag. The
+	# drag area is only the empty centre, so no rail/side button is
+	# covered by it.
+	var centre := VBoxContainer.new()
 	centre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	centre.add_theme_constant_override("separation", 6)
 	body.add_child(centre)
+	var drag_area := Control.new()
+	drag_area.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	drag_area.mouse_filter = Control.MOUSE_FILTER_STOP
+	drag_area.mouse_default_cursor_shape = Control.CURSOR_DRAG
+	drag_area.gui_input.connect(_on_hero_gui_input)
+	centre.add_child(drag_area)
+	var rotate_row := HBoxContainer.new()
+	rotate_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	rotate_row.add_theme_constant_override("separation", 14)
+	centre.add_child(rotate_row)
+	var rotate_left := UiStyle.menu_button("<", &"GhostButton")
+	rotate_left.custom_minimum_size = Vector2(72, 52)
+	rotate_left.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rotate_left.add_theme_font_size_override("font_size", 28)
+	rotate_left.set_meta("ui_key", "LOBBY_ROTATE_LEFT")
+	rotate_left.tooltip_text = "LOBBY_ROTATE_LEFT"
+	rotate_left.pressed.connect(func() -> void: _backdrop.rotate_hero(-PI / 4.0))
+	rotate_row.add_child(rotate_left)
+	var rotate_hint := UiStyle.label("LOBBY_ROTATE_HINT", &"DimLabel", HORIZONTAL_ALIGNMENT_CENTER)
+	rotate_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	rotate_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rotate_row.add_child(rotate_hint)
+	var rotate_right := UiStyle.menu_button(">", &"GhostButton")
+	rotate_right.custom_minimum_size = Vector2(72, 52)
+	rotate_right.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rotate_right.add_theme_font_size_override("font_size", 28)
+	rotate_right.set_meta("ui_key", "LOBBY_ROTATE_RIGHT")
+	rotate_right.tooltip_text = "LOBBY_ROTATE_RIGHT"
+	rotate_right.pressed.connect(func() -> void: _backdrop.rotate_hero(PI / 4.0))
+	rotate_row.add_child(rotate_right)
 	# Right column: event card, daily rewards, notices, Start battle.
 	var side := VBoxContainer.new()
 	side.custom_minimum_size.x = 400
@@ -364,13 +415,47 @@ func _player_card() -> Button:
 
 
 func _build_solo() -> void:
-	# Battle screen (phase 5): mode cards, map cards, bots-or-online
-	# choice, player count and the big start button. Online is shown but
-	# disabled until its server exists; host/join (LAN) stay under it.
+	# Battle screen: the three ways to play first (bots offline now,
+	# private with friends over the real LAN/EOS host-join paths, and
+	# online disabled until its server exists), then mode cards, map
+	# cards with their size/combat facts, options and the big start
+	# button, which starts the bots match or hosts the private lobby.
 	var column := _page_root(Page.SOLO)
-	column.add_theme_constant_override("separation", 10)
+	column.add_theme_constant_override("separation", 8)
+	# This page is the tallest; tighter vertical margins keep the
+	# start button on a 720-high screen.
+	var solo_margin := column.get_parent() as MarginContainer
+	solo_margin.add_theme_constant_override("margin_top", 24)
+	solo_margin.add_theme_constant_override("margin_bottom", 24)
 	column.add_child(MenuKit.header("LOBBY_BATTLE_TITLE", "MENU_BACK", _go_back))
 	var c := MatchConfig.make(MatchConfig.Mode.OFFLINE, "", MatchConfig.profile_bots())
+	var battle_row := HBoxContainer.new()
+	battle_row.add_theme_constant_override("separation", 12)
+	column.add_child(battle_row)
+	var bots_tile: MenuTile = MenuTile.make("LOBBY_PLAY_BOTS", "LOBBY_PLAY_BOTS_SUB")
+	bots_tile.accent = UiStyle.ACCENT  # gold: plays right now, offline
+	bots_tile.custom_minimum_size.y = 84
+	bots_tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bots_tile.pressed.connect(_set_battle_kind.bind(BattleKind.BOTS))
+	battle_row.add_child(bots_tile)
+	_battle_tiles.append(bots_tile)
+	var private_sub := "LOBBY_PLAY_PRIVATE_SUB_ONLINE" if Online.available() else "LOBBY_PLAY_PRIVATE_SUB"
+	var private_tile: MenuTile = MenuTile.make("LOBBY_PLAY_PRIVATE", private_sub)
+	private_tile.accent = UiStyle.VIOLET
+	private_tile.custom_minimum_size.y = 84
+	private_tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	private_tile.pressed.connect(_set_battle_kind.bind(BattleKind.PRIVATE))
+	battle_row.add_child(private_tile)
+	_battle_tiles.append(private_tile)
+	# Online needs its server first: shown, disabled, and explained on
+	# the card itself — it never pretends to start anything. The LAN
+	# and EOS invite paths above/below are untouched by this.
+	var online_tile: MenuTile = MenuTile.make("LOBBY_PLAY_ONLINE", "LOBBY_PLAY_ONLINE_SUB")
+	online_tile.accent = UiStyle.VIOLET
+	online_tile.custom_minimum_size.y = 84
+	online_tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	online_tile.disabled = true
+	battle_row.add_child(online_tile)
 	column.add_child(MenuKit.section("MENU_SECTION_MODE"))
 	var mode_row := HBoxContainer.new()
 	mode_row.add_theme_constant_override("separation", 12)
@@ -385,20 +470,32 @@ func _build_solo() -> void:
 		var thumb: Texture2D = Art.texture(Maps.LIST[mc[3]].thumb) \
 				if Maps.has(mc[3]) and Maps.LIST[mc[3]].has("thumb") else null
 		var tile := MenuTile.make(mc[0], mc[1], "", thumb)
-		tile.custom_minimum_size = Vector2(220, 118)
+		tile.custom_minimum_size = Vector2(220, 92)
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.set_meta("mode_id", mc[2])
 		var mode_id: String = mc[2]
 		tile.pressed.connect(func() -> void: _save_choice("mode", mode_id))
 		mode_row.add_child(tile)
 		_mode_cards.append(tile)
-	column.add_child(MenuKit.section("MENU_SECTION_MAP"))
+	# Map heading plus the selected map's facts on one line: short
+	# description, approximate area and combat type (Maps registry).
+	var map_head := HBoxContainer.new()
+	map_head.add_theme_constant_override("separation", 14)
+	column.add_child(map_head)
+	map_head.add_child(MenuKit.section("MENU_SECTION_MAP"))
+	_map_detail = UiStyle.label("", &"DimLabel", HORIZONTAL_ALIGNMENT_RIGHT)
+	_map_detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_map_detail.add_theme_font_size_override("font_size", 17)
+	_map_detail.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	map_head.add_child(_map_detail)
 	var maps := HBoxContainer.new()
 	maps.add_theme_constant_override("separation", 12)
-	maps.custom_minimum_size.y = 128
+	maps.custom_minimum_size.y = 108
 	column.add_child(maps)
 	for id: String in Maps.PLAYABLE:
-		var tile := MenuTile.make(Maps.LIST[id].name, Maps.LIST[id].blurb, "", Art.texture(Maps.LIST[id].thumb))
+		# Each card carries its play-area size and combat type; the
+		# description and total area sit in the detail line above.
+		var tile := MenuTile.make(Maps.LIST[id].name, _map_card_subtitle(id), "", Art.texture(Maps.LIST[id].thumb))
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.selected = id == c.map
 		tile.pressed.connect(_save_choice.bind("map", id))
@@ -412,24 +509,48 @@ func _build_solo() -> void:
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.disabled = true
 		maps.add_child(tile)
-	# Bots now; online later with its server (shown, disabled, explained).
-	var net_row := HBoxContainer.new()
-	net_row.add_theme_constant_override("separation", 12)
-	column.add_child(net_row)
-	var bots_btn := UiStyle.menu_button("LOBBY_PLAY_BOTS", &"PrimaryButton")
-	bots_btn.custom_minimum_size = Vector2(300, 58)
-	bots_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	net_row.add_child(bots_btn)
-	var online_btn := UiStyle.menu_button("LOBBY_PLAY_ONLINE", &"GhostButton")
-	online_btn.custom_minimum_size = Vector2(300, 58)
-	online_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	online_btn.disabled = true
-	net_row.add_child(online_btn)
-	var online_note := UiStyle.label("LOBBY_ONLINE_SOON", &"DimLabel")
-	online_note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	online_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	net_row.add_child(online_note)
+	# Private with friends: the real host/join paths. Hosting opens
+	# the lobby, which shows the LAN address (or the EOS invite code
+	# where that backend exists) for friends to join with; joining
+	# goes to the join screen (LAN list + address/code entry). Shown
+	# only while the private card is selected.
+	_private_row = HBoxContainer.new()
+	_private_row.add_theme_constant_override("separation", 12)
+	_private_row.visible = false
+	column.add_child(_private_row)
+	var private_note := UiStyle.label("", &"DimLabel")
+	private_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	private_note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	private_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if Platform.is_web():
+		private_note.text = tr("LOBBY_PRIVATE_WEB_NOTE")
+	elif Online.available():
+		private_note.text = tr("LOBBY_PRIVATE_NOTE_ONLINE")
+	else:
+		private_note.text = tr("LOBBY_PRIVATE_NOTE")
+	_private_row.add_child(private_note)
+	var host_btn := UiStyle.menu_button("MENU_HOST_LAN", &"PrimaryButton")
+	host_btn.custom_minimum_size = Vector2(240, 58)
+	host_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	host_btn.set_meta("ui_key", "MENU_HOST_LAN")
+	host_btn.disabled = Platform.is_web()  # browsers cannot host
+	host_btn.pressed.connect(_host_lobby.bind(false))
+	_private_row.add_child(host_btn)
+	if Online.available() and not Platform.is_web():
+		var invite_btn := UiStyle.menu_button("LOBBY_HOST_INVITE", &"GhostButton")
+		invite_btn.custom_minimum_size = Vector2(260, 58)
+		invite_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		invite_btn.set_meta("ui_key", "LOBBY_HOST_INVITE")
+		invite_btn.pressed.connect(_host_lobby.bind(true))
+		_private_row.add_child(invite_btn)
+	var join_btn := UiStyle.menu_button("MENU_JOIN", &"GhostButton")
+	join_btn.custom_minimum_size = Vector2(200, 58)
+	join_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	join_btn.set_meta("ui_key", "MENU_JOIN")
+	join_btn.pressed.connect(_show.bind(Page.JOIN))
+	_private_row.add_child(join_btn)
 	var options := HBoxContainer.new()
+	_options_row = options
 	options.add_theme_constant_override("separation", 32)
 	column.add_child(options)
 	_mode_chips = _option(options, "MENU_SECTION_MODE", GameMode.CHIP_KEYS, c.game_mode,
@@ -438,6 +559,7 @@ func _build_solo() -> void:
 			LobbySession.DURATIONS.find(c.minutes),
 			func(i: int) -> void: _save_choice("minutes", LobbySession.DURATIONS[i]))
 	var bot_options := HBoxContainer.new()
+	_bot_options_row = bot_options
 	bot_options.add_theme_constant_override("separation", 32)
 	column.add_child(bot_options)
 	_bot_stepper = _stepper(bot_options, "LOBBY_PLAYERS_COUNT",
@@ -456,15 +578,17 @@ func _build_solo() -> void:
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	bottom.add_child(hint)
 	var watch := UiStyle.menu_button("MENU_WATCH", &"GhostButton")
-	watch.custom_minimum_size = Vector2(220, 68)
+	_watch_button = watch
+	watch.custom_minimum_size = Vector2(220, 64)
 	watch.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	watch.pressed.connect(_start_solo.bind(true))
 	bottom.add_child(watch)
 	var start := UiStyle.menu_button("LOBBY_START_GAME", &"PrimaryButton")
-	start.custom_minimum_size = Vector2(360, 68)
+	_start_button = start
+	start.custom_minimum_size = Vector2(360, 64)
 	start.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	start.add_theme_font_size_override("font_size", 30)
-	start.pressed.connect(_start_solo)
+	start.pressed.connect(_start_battle)
 	bottom.add_child(start)
 	_first[Page.SOLO] = start
 	_update_solo()
@@ -664,10 +788,57 @@ func _animate_in() -> void:
 			MARGIN.x - 40.0, MARGIN.x, 0.6)
 
 
-func _show_status(text: String) -> void:
+## `color`: red for errors (UiStyle.DANGER, spelled out because a
+## default value must be a constant), gold for plain information
+## (friends and events are not errors).
+func _show_status(text: String, color: Color = Color(1.0, 0.302, 0.369)) -> void:
 	_status.text = text
+	_status.add_theme_color_override("font_color", color)
 	_status.visible = true
 	_join_status.text = text if _page == Page.JOIN else ""
+
+
+## Rail Home: back to the resting lobby — hero facing the camera with
+## its sway, notices cleared, player card refreshed.
+func _go_home() -> void:
+	_backdrop.reset_hero_rotation()
+	_status.visible = false
+	_update_player_card()
+
+
+## Rail Events: the running event, in words (the same event the card
+## on the right advertises; its rewards live under Missions).
+func _show_event_info() -> void:
+	_show_status(tr("LOBBY_EVENT_TITLE") + " — " + tr("LOBBY_EVENT_SUB"), UiStyle.ACCENT)
+
+
+# --- Hero turntable (drag on the hero area, or the rotate buttons) ---
+
+## A press on the empty centre starts a hero drag. Touch reaches here
+## as emulated mouse events (the project default), so one code path
+## turns the hero for both mouse and finger, never twice.
+func _on_hero_gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var button := event as InputEventMouseButton
+		if button.button_index == MOUSE_BUTTON_LEFT and button.pressed and _page == Page.HOME:
+			_hero_dragging = true
+			accept_event()
+
+
+## While a hero drag is live, motion anywhere turns the hero (the
+## pointer may leave the centre mid-drag) and releasing ends it.
+## Nothing is consumed, and a drag can only start on the empty hero
+## area, so buttons are never affected.
+func _input(event: InputEvent) -> void:
+	if not _hero_dragging:
+		return
+	if event is InputEventMouseMotion:
+		var motion := event as InputEventMouseMotion
+		_backdrop.rotate_hero(motion.relative.x * 0.01)
+	elif event is InputEventMouseButton:
+		var button := event as InputEventMouseButton
+		if button.button_index == MOUSE_BUTTON_LEFT and not button.pressed:
+			_hero_dragging = false
 
 
 # --- Player card ---
@@ -701,15 +872,66 @@ func _save_choice(key: String, value: Variant) -> void:
 	_update_solo()
 
 
+## Bots offline or private with friends; the online card is disabled
+## and can never select anything.
+func _set_battle_kind(kind: int) -> void:
+	_battle_kind = kind
+	_update_solo()
+
+
+## The big start button follows the selected card: start the bots
+## match, or host the private lobby (which shows the address/code).
+func _start_battle() -> void:
+	if _battle_kind == BattleKind.PRIVATE:
+		if not Platform.is_web():
+			_host_lobby(false)
+	else:
+		_start_solo()
+
+
+## A map card's second line: play-area size and combat type.
+func _map_card_subtitle(id: String) -> String:
+	var size: Vector2 = Maps.size_m(id)
+	var size_text: String = tr("MAP_SIZE_SHORT") % [int(size.x), int(size.y)]
+	return size_text + " · " + tr(Maps.combat_key(id))
+
+
 func _update_solo() -> void:
+	if _solo_hint == null:
+		return  # still building the page
 	var c := MatchConfig.make(MatchConfig.Mode.OFFLINE, "", MatchConfig.profile_bots())
+	var private: bool = _battle_kind == BattleKind.PRIVATE
+	for i in _battle_tiles.size():
+		_battle_tiles[i].selected = (i == 1) == private
+	_private_row.visible = private
+	# Duration/bots/difficulty/friendly-fire rows belong to the bots
+	# match here; a private host sets the same things in the lobby.
+	# Map and mode stay: they are the host's saved choice too.
+	_options_row.visible = not private
+	_bot_options_row.visible = not private
+	_watch_button.disabled = private  # watching is bots-only
+	_start_button.text = tr("MENU_HOST") if private else tr("LOBBY_START_GAME")
+	_start_button.disabled = private and Platform.is_web()
 	for i in _map_tiles.size():
 		_map_tiles[i].selected = Maps.PLAYABLE[i] == c.map
+		# Composed text, so refresh it here: a language change then
+		# rewords every card, not just the key-based titles.
+		_map_tiles[i].subtitle = _map_card_subtitle(Maps.PLAYABLE[i])
+		_map_tiles[i].queue_redraw()
+	if Maps.PLAYABLE.has(c.map):
+		var size: Vector2 = Maps.size_m(c.map)
+		var area_text: String = tr("MAP_AREA") % [int(size.x), int(size.y), Maps.area_m2(c.map)]
+		_map_detail.text = tr(Maps.LIST[c.map].name) + " — " + tr(Maps.blurb_key(c.map)) \
+				+ " · " + area_text + " · " + tr(Maps.combat_key(c.map))
+	else:
+		_map_detail.text = tr(Maps.LIST[c.map].name) if Maps.has(c.map) else ""
 	MenuKit.select_chip(_mode_chips, c.game_mode)
 	for tile in _mode_cards:
 		tile.selected = str(tile.get_meta("mode_id")) == GameMode.IDS[c.game_mode]
 	var bots := c.clamp_bots(c.bots, false)
-	if c.game_mode == GameMode.WAVES:
+	if private:
+		_solo_hint.text = tr("LOBBY_PRIVATE_HINT")
+	elif c.game_mode == GameMode.WAVES:
 		_solo_hint.text = tr("MENU_SOLO_HINT_WAVES")
 	else:
 		_solo_hint.text = tr("MENU_SOLO_HINT_ONE") if bots == 1 else tr("MENU_SOLO_HINT") % bots
@@ -749,6 +971,8 @@ func _offer_rejoin() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_RESUMED and is_node_ready():
 		_try_join_link()
+	elif what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		_update_solo()  # reword composed card/detail/hint text
 
 
 ## ionfall://join?host=…&port=… (PLAN §3.6): from the command line or an

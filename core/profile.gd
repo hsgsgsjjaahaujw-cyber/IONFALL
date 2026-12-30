@@ -130,3 +130,42 @@ func set_wardrobe(look: Dictionary) -> bool:
 	data.set_wardrobe(look)
 	save()
 	return true
+
+
+## Picks the profile-screen background art, saving on success.
+func set_profile_bg(id: String) -> bool:
+	if read_only or not data.set_profile_bg(id):
+		return false
+	save()
+	return true
+
+
+## Saves the current look as a named custom outfit (see ProfileData).
+func save_custom_outfit(outfit_name: String, look: Dictionary) -> bool:
+	if read_only or not data.save_custom_outfit(outfit_name, look):
+		return false
+	save()
+	return true
+
+
+func delete_custom_outfit(outfit_name: String) -> bool:
+	if read_only or not data.delete_custom_outfit(outfit_name):
+		return false
+	save()
+	return true
+
+
+## Chooses a weapon skin (energy colour), saving on success.
+func set_weapon_skin(weapon_id: String, skin_id: String) -> bool:
+	if read_only or not data.set_weapon_skin(weapon_id, skin_id):
+		return false
+	save()
+	return true
+
+
+## Claims a weekly mission reward (once per ISO week), saving on success.
+func claim_weekly_mission(id: String, reward: int, today: String) -> bool:
+	if read_only or not data.claim_weekly_mission(id, reward, today):
+		return false
+	save()
+	return true

@@ -11,12 +11,22 @@ extends Node3D
 ## a glowing slab: the armour itself always reads dark like the owner's
 ## reference warriors. Used by PlayerVisual in matches and by the lobby
 ## hero / wardrobe preview, so lobby, preview and match all match.
+##
+## Per-piece colours (phase 7): each slot resolves its own main/accent
+## (Wardrobe.piece_color_ids — the slot's piece_colors override, else
+## the look's globals) into a palette, and the piece builders below
+## draw with the palette of the slot being built. The warrior base
+## follows the top palette (chest/arms) and pants palette (legs).
+## Hairstyles hug the head like the other head pieces, with the same
+## dark mask and glowing eyes underneath.
 
 var _look: Dictionary = {}
+var _palettes: Dictionary = {}  ## slot -> palette Dictionary
 var _armor := Color(0.08, 0.07, 0.12)  ## darkened main colour
 var _cloth := Color(0.05, 0.05, 0.09)  ## cape / hood cloth, darker still
 var _accent := Color(0.5, 0.22, 1.0)
 var _energy := Color(0.5, 0.22, 1.0)  ## glowing strips (accent)
+var _hair := Color(0.1, 0.08, 0.16)  ## hair tint from the head main
 
 
 ## Builds (or rebuilds) the outfit for `look` (Wardrobe ids).
@@ -24,23 +34,56 @@ func apply_look(look: Dictionary) -> void:
 	_look = Wardrobe.normalize(look)
 	for child in get_children():
 		child.queue_free()
-	var main := Wardrobe.color_of(_look.main)
-	_accent = Wardrobe.color_of(_look.accent)
-	# Armour is the main colour taken dark (warrior black/violet/gold…);
-	# a bright pick still shows in the trim and energy, not as a slab.
-	_armor = main.darkened(0.62) if main.get_luminance() > 0.35 else main.darkened(0.25)
-	_cloth = _armor.darkened(0.45)
-	_energy = _accent
+	_palettes.clear()
+	for slot in Wardrobe.SLOTS:
+		_palettes[slot] = _palette_for(slot)
 	var neon: String = _look.neon
+	_use_palette("top")
 	_warrior_base(neon)
+	_use_palette("head")
 	_head(Wardrobe.piece("head", _look.head).get("shape", "none"), neon)
+	_use_palette("top")
 	_top(Wardrobe.piece("top", _look.top).get("shape", "jacket"), neon)
+	_use_palette("pants")
 	_pants(Wardrobe.piece("pants", _look.pants).get("shape", "tactical"))
+	_use_palette("shoes")
 	_shoes(Wardrobe.piece("shoes", _look.shoes).get("shape", "boots"), neon)
+	_use_palette("gloves")
 	_gloves(Wardrobe.piece("gloves", _look.gloves).get("shape", "none"), neon)
+	_use_palette("backpack")
 	_backpack(Wardrobe.piece("backpack", _look.backpack).get("shape", "none"), neon)
 	if neon == "halo":
+		_use_palette("head")
 		_torus(Vector3(0, 1.94, 0), 0.15, 0.014, _energy, true)
+
+
+## One slot's colours: its piece_colors override when set, else the
+## look's global main/accent. Armour is the main colour taken dark
+## (warrior black/violet/gold…); a bright pick still shows in the trim
+## and energy, not as a slab. Hair keeps more of the main colour so a
+## red/violet/white pick reads as dyed hair, lifted a little when the
+## pick is near-black so it separates from the dark mask.
+func _palette_for(slot: String) -> Dictionary:
+	var ids := Wardrobe.piece_color_ids(_look, slot)
+	var main := Wardrobe.color_of(str(ids.main))
+	var accent := Wardrobe.color_of(str(ids.accent))
+	var armor: Color = main.darkened(0.62) if main.get_luminance() > 0.35 \
+			else main.darkened(0.25)
+	var hair: Color = main.darkened(0.3) if main.get_luminance() > 0.35 \
+			else main.lightened(0.18)
+	return {"armor": armor, "cloth": armor.darkened(0.45), "accent": accent,
+			"energy": accent, "hair": hair}
+
+
+## Points the shared colour fields at slot `slot`'s palette; the piece
+## builders below read them, so each piece wears its own colours.
+func _use_palette(slot: String) -> void:
+	var palette: Dictionary = _palettes.get(slot, {})
+	_armor = palette.get("armor", _armor)
+	_cloth = palette.get("cloth", _cloth)
+	_accent = palette.get("accent", _accent)
+	_energy = palette.get("energy", _energy)
+	_hair = palette.get("hair", _hair)
 
 
 ## The warrior under every outfit: fitted chest/back plates, shoulder
@@ -73,7 +116,9 @@ func _warrior_base(neon: String) -> void:
 				_armor.darkened(0.12))
 		fore.rotation.z = side * 0.12
 		_box(Vector3(side * 0.345, 1.06, 0.105), Vector3(0.02, 0.2, 0.012), _energy, true)
-	# Thigh and shin guards with a glowing line down the shin.
+	# Thigh and shin guards with a glowing line down the shin. Legs wear
+	# the pants slot's colours, like the pants piece drawn over them.
+	_use_palette("pants")
 	for side in [-1.0, 1.0]:
 		_box(Vector3(side * 0.115, 0.74, 0.1), Vector3(0.155, 0.36, 0.04), _armor)
 		_box(Vector3(side * 0.115, 0.36, 0.095), Vector3(0.14, 0.4, 0.04),
@@ -207,9 +252,103 @@ func _head(shape: String, neon: String) -> void:
 					_cloth)
 			boom.rotation.y = 0.45
 			_sphere(Vector3(0.065, 1.56, 0.16), 0.022, _energy, true)
+		"hair_short":
+			_hair_short(_hair, neon)
+		"hair_white":
+			# Silver-white by name, whatever the head colour pick: the
+			# accent still shows in the glowing tips.
+			_hair_white(neon)
+		"hair_long":
+			_hair_long(_hair, neon)
+		"mohawk":
+			_mohawk(_hair, neon)
 		_:  # none: bare head still gets the glowing-eye mask band
 			_box(Vector3(0, 1.66, 0.12), Vector3(0.16, 0.045, 0.03), _cloth)
 			_eyes()
+
+
+## The dark warrior mask every hairstyle sits over: eye band, glowing
+## eyes, lower face wrap.
+func _face_mask() -> void:
+	_box(Vector3(0, 1.66, 0.12), Vector3(0.16, 0.045, 0.03), _cloth)
+	_eyes()
+	_box(Vector3(0, 1.555, 0.115), Vector3(0.15, 0.1, 0.045), _cloth)
+
+
+## A hair cap hugging the skull (head centre ~1.64, radius ~0.14):
+## a sphere a touch larger than the head, squashed so the face and
+## mask stay clear in front.
+func _hair_cap(color: Color) -> void:
+	var cap := _sphere(Vector3(0, 1.7, -0.02), 0.15, color)
+	cap.scale = Vector3(0.97, 0.92, 1.02)
+
+
+func _hair_short(color: Color, neon: String) -> void:
+	_hair_cap(color)
+	# Fringe across the forehead and short sideburns by the ears.
+	var fringe := _box(Vector3(0, 1.74, 0.115), Vector3(0.19, 0.055, 0.045), color)
+	fringe.rotation.x = 0.25
+	for side in [-1.0, 1.0]:
+		_box(Vector3(side * 0.135, 1.63, 0.02), Vector3(0.03, 0.13, 0.1),
+				color.darkened(0.12))
+	# One energy streak through the fringe, warrior-style.
+	_box(Vector3(0.065, 1.725, 0.145), Vector3(0.02, 0.07, 0.012), _energy,
+			neon != "none")
+	_face_mask()
+
+
+func _hair_white(neon: String) -> void:
+	var silver := Color(0.9, 0.92, 0.97)
+	_hair_cap(silver)
+	var fringe := _box(Vector3(0, 1.745, 0.11), Vector3(0.2, 0.06, 0.045), silver)
+	fringe.rotation.x = 0.3
+	fringe.rotation.z = 0.12  # swept to one side
+	# Medium fall behind the neck and locks past the jaw, accent tips.
+	var back := _box(Vector3(0, 1.53, -0.135), Vector3(0.21, 0.34, 0.035),
+			silver.darkened(0.1))
+	back.rotation.x = 0.07
+	for side in [-1.0, 1.0]:
+		_box(Vector3(side * 0.14, 1.56, 0.01), Vector3(0.04, 0.3, 0.085), silver)
+		_box(Vector3(side * 0.14, 1.415, 0.01), Vector3(0.04, 0.03, 0.085),
+				_energy, neon != "none")
+	_face_mask()
+
+
+func _hair_long(color: Color, neon: String) -> void:
+	_hair_cap(color)
+	var fringe := _box(Vector3(0, 1.74, 0.115), Vector3(0.19, 0.055, 0.045), color)
+	fringe.rotation.x = 0.25
+	# Long fall behind the back to the shoulder blades, side panels
+	# past the shoulders — thin panels behind/beside the body, with a
+	# glowing hem like the cape's.
+	var back := _box(Vector3(0, 1.4, -0.155), Vector3(0.24, 0.6, 0.04),
+			color.darkened(0.08))
+	back.rotation.x = 0.06
+	_box(Vector3(0, 1.115, -0.175), Vector3(0.24, 0.028, 0.02), _energy,
+			neon != "none")
+	for side in [-1.0, 1.0]:
+		var panel := _box(Vector3(side * 0.155, 1.47, -0.02),
+				Vector3(0.05, 0.48, 0.11), color)
+		panel.rotation.z = side * 0.05
+		_box(Vector3(side * 0.165, 1.245, -0.02), Vector3(0.05, 0.028, 0.11),
+				_energy, neon != "none")
+	_face_mask()
+
+
+func _mohawk(color: Color, neon: String) -> void:
+	# Shaved sides: a thin dark cap under a central fin of hair spikes
+	# running front to back, tallest over the crown, energy-tipped.
+	var shaved := _sphere(Vector3(0, 1.695, -0.015), 0.148, _cloth)
+	shaved.scale = Vector3(0.96, 0.9, 1.0)
+	var heights: Array[float] = [0.09, 0.14, 0.17, 0.15, 0.11]
+	for i in heights.size():
+		var z := 0.1 - 0.055 * float(i)
+		var spike := _box(Vector3(0, 1.79 + heights[i] * 0.5, z),
+				Vector3(0.04, heights[i], 0.06), color)
+		spike.rotation.x = -0.35 + 0.18 * float(i)  # fanned along the skull
+		_box(Vector3(0, 1.795 + heights[i], z - 0.01),
+				Vector3(0.042, 0.022, 0.05), _energy, neon != "none")
+	_face_mask()
 
 
 func _eyes() -> void:
@@ -316,10 +455,12 @@ func _pants(shape: String) -> void:
 			"armored":
 				_box(Vector3(side * 0.115, 0.58, 0), Vector3(0.18, 0.78, 0.2), dark)
 			"camo":
+				# Camo pattern tinted by the pants colours (olive-leaning
+				# blend), so per-piece colours still show on it.
 				_box(Vector3(side * 0.115, 0.58, 0), Vector3(0.17, 0.78, 0.19),
-						Color(0.16, 0.2, 0.12))
+						_armor.lerp(Color(0.16, 0.2, 0.12), 0.5))
 				_box(Vector3(side * 0.115, 0.7, 0.1), Vector3(0.1, 0.14, 0.015),
-						Color(0.3, 0.36, 0.2))
+						_accent.darkened(0.45).lerp(Color(0.3, 0.36, 0.2), 0.5))
 			_:  # tactical
 				_box(Vector3(side * 0.115, 0.58, 0), Vector3(0.17, 0.78, 0.19), dark)
 				_box(Vector3(side * 0.2, 0.78, 0.02), Vector3(0.05, 0.14, 0.12), _armor)

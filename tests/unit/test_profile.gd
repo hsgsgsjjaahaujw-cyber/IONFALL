@@ -109,7 +109,7 @@ func test_v5_save_migrates_losses_and_streaks() -> void:
 	p.data.stats.erase("best_win_streak")
 	var parsed := ProfileData.from_text(p.to_text())
 	assert_false(parsed.is_empty())
-	assert_eq(int(parsed.profile.data.version), 6)
+	assert_eq(int(parsed.profile.data.version), ProfileData.SCHEMA_VERSION)
 	assert_eq([parsed.profile.stats().losses, parsed.profile.stats().win_streak,
 			parsed.profile.stats().best_win_streak], [6, 0, 0], "losses derived, streaks fresh")
 	# Wins past matches (a corrupt/hand-edited save) never derive negative losses.
@@ -365,3 +365,60 @@ func test_adopted_primary_weapon() -> void:
 			"adopted M249 is the spawn primary")
 	Profile.data.data = saved_data
 	Settings.set_value("profile", "primary", saved_primary)
+
+
+func test_v7_account_bg_outfits_and_weapon_skins() -> void:
+	var p := ProfileData.fresh()
+	var id := p.account_id()
+	assert_true(id.begins_with("MX1-") and id.length() == 10, "account id shape")
+	assert_eq(p.account_id(), id, "account id is stable")
+	assert_eq(p.profile_bg(), "lobby")
+	assert_true(p.set_profile_bg("desert"))
+	assert_false(p.set_profile_bg("nope"), "unknown background rejected")
+	assert_true(p.save_custom_outfit("طقمي", Wardrobe.default_look()))
+	assert_true(p.save_custom_outfit("طقمي", {"head": "helmet"}), "same name replaces")
+	assert_eq(p.custom_outfits().size(), 1)
+	assert_eq(str(p.custom_outfits()[0].look.head), "helmet")
+	assert_false(p.save_custom_outfit("  ", {}), "empty name rejected")
+	assert_eq(p.weapon_skin("pulse_rifle"), "default")
+	assert_true(p.set_weapon_skin("pulse_rifle", "violet"))
+	assert_false(p.set_weapon_skin("pulse_rifle", "rainbow"), "unknown skin rejected")
+	var parsed := ProfileData.from_text(p.to_text())
+	assert_eq(parsed.profile.account_id(), id, "id survives save/load")
+	assert_eq(parsed.profile.profile_bg(), "desert")
+	assert_eq(parsed.profile.custom_outfits().size(), 1)
+	assert_eq(parsed.profile.weapon_skin("pulse_rifle"), "violet")
+	# The v7 fixture loads with its recorded values; a v6 save migrates
+	# and gains a generated id plus empty v7 collections.
+	var v7 := ProfileData.from_text(FileAccess.get_file_as_string(FIXTURES + "profile_v7.json"))
+	assert_eq(v7.profile.account_id(), "MX1-TEST42")
+	assert_eq(v7.profile.profile_bg(), "desert")
+	var v6 := ProfileData.from_text(FileAccess.get_file_as_string(FIXTURES + "profile_v6.json"))
+	assert_true(v6.profile.account_id().begins_with("MX1-"), "v6 save gains an id")
+	assert_eq(v6.profile.custom_outfits().size(), 0)
+
+
+func test_weekly_missions_progress_and_claim() -> void:
+	# 2026-12-28 is a Monday; 2027-01-04 starts the next ISO week.
+	assert_eq(ProfileData.week_key("2026-12-28"), "2026-W53")
+	assert_ne(ProfileData.week_key("2026-12-28"), ProfileData.week_key("2027-01-04"),
+			"a week later is a different ISO week")
+	assert_eq(ProfileData.week_key("2026-12-28"), ProfileData.week_key("2027-01-03"),
+			"Sunday still belongs to the same ISO week")
+	var p := ProfileData.fresh()
+	p.apply_results(_results(_row({"kills": 10, "headshot_kills": 2}), 5, 2, "w-1"), 5)
+	var first := p.weekly_progress("2026-12-28")
+	assert_eq(int(first.kills), 0, "baseline is taken when the week is first seen")
+	p.apply_results(_results(_row({"kills": 7, "headshot_kills": 1}), 5, 2, "w-2"), 5)
+	var progress := p.weekly_progress("2026-12-30")
+	assert_eq([int(progress.kills), int(progress.wins), int(progress.matches),
+			int(progress.headshots)], [7, 1, 1, 1], "only this week's gains count")
+	var coins_before := p.coins()
+	assert_true(p.claim_weekly_mission("weekly_kills_25", 300, "2026-12-30"))
+	assert_eq(p.coins(), coins_before + 300)
+	assert_false(p.claim_weekly_mission("weekly_kills_25", 300, "2026-12-31"),
+			"no double claim in the same week")
+	# Next week: progress resets and the mission can be claimed again.
+	var next := p.weekly_progress("2027-01-04")
+	assert_eq(int(next.kills), 0, "new week, new baseline")
+	assert_true(p.claim_weekly_mission("weekly_kills_25", 300, "2027-01-04"))

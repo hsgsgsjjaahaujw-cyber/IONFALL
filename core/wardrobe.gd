@@ -8,6 +8,15 @@ extends RefCounted
 ## lobby and in matches. Bots get their own deterministic look per id, so
 ## no two bots dress alike. Catalogue only: no profile or scene access, so
 ## ProfileData can validate a saved look through normalize().
+##
+## Phase 7 additions: hairstyles in the head slot, a rarity per piece
+## (from its price), and optional per-piece colours in the look:
+## "piece_colors": {slot: {"main": colour id, "accent": colour id}}
+## overrides the global main/accent for that slot only, and
+## "color_locks": [slot, ...] lists slots excluded from the uniform
+## colour action (their colours are frozen when locked). Both keys are
+## omitted from a look when empty, so older saves and bot looks (which
+## never carry them) compare equal after normalize().
 
 ## Trial switch (phase 5, at the owner's request): while true, EVERYTHING
 ## is open for trying — all outfits, wardrobe pieces, characters, colours
@@ -24,64 +33,91 @@ const SLOT_KEYS := {
 	"backpack": "WARDROBE_BACKPACK",
 }
 
-## Pieces per slot: id, name key, and the simple shape WardrobeVisual
-## builds for it ("none" = bare). Prices are what the piece will cost in
-## Shadat once the trial ends; during the trial everything is free.
+## Piece rarity, derived from price (see rarity_for_price) and stored on
+## every catalogue entry so the UI can show it without recomputing.
+const RARITIES := ["common", "rare", "epic", "legendary"]
+const RARITY_KEYS := {
+	"common": "RARITY_COMMON", "rare": "RARITY_RARE",
+	"epic": "RARITY_EPIC", "legendary": "RARITY_LEGENDARY",
+}
+
+## Custom outfits the player can save (enforced by the profile layer;
+## mirrored here for the wardrobe UI counter).
+const MAX_CUSTOM_OUTFITS := 12
+
+## Pieces per slot: id, name key, the simple shape WardrobeVisual builds
+## for it ("none" = bare), price and rarity (rarity_for_price of the
+## price). Prices are what the piece will cost in Shadat once the trial
+## ends; during the trial everything is free.
 const PIECES := {
 	"head": [
-		{"id": "none", "name": "WARDROBE_NONE", "shape": "none", "price": 0},
-		{"id": "helmet", "name": "WARDROBE_HELMET", "shape": "helmet", "price": 300},
-		{"id": "mask", "name": "WARDROBE_MASK", "shape": "mask", "price": 250},
-		{"id": "hood", "name": "WARDROBE_HOOD", "shape": "hood", "price": 200},
-		{"id": "cap", "name": "WARDROBE_CAP", "shape": "cap", "price": 120},
-		{"id": "crown", "name": "WARDROBE_CROWN", "shape": "crown", "price": 1500},
-		{"id": "horns", "name": "WARDROBE_HORNS", "shape": "horns", "price": 900},
+		{"id": "none", "name": "WARDROBE_NONE", "shape": "none", "price": 0, "rarity": "common"},
+		{"id": "helmet", "name": "WARDROBE_HELMET", "shape": "helmet", "price": 300, "rarity": "rare"},
+		{"id": "mask", "name": "WARDROBE_MASK", "shape": "mask", "price": 250, "rarity": "common"},
+		{"id": "hood", "name": "WARDROBE_HOOD", "shape": "hood", "price": 200, "rarity": "common"},
+		{"id": "cap", "name": "WARDROBE_CAP", "shape": "cap", "price": 120, "rarity": "common"},
+		{"id": "crown", "name": "WARDROBE_CROWN", "shape": "crown", "price": 1500, "rarity": "legendary"},
+		{"id": "horns", "name": "WARDROBE_HORNS", "shape": "horns", "price": 900, "rarity": "epic"},
 		{"id": "falcon_helmet", "name": "WARDROBE_FALCON_HELMET",
-			"shape": "falcon_helmet", "price": 1200},
+			"shape": "falcon_helmet", "price": 1200, "rarity": "legendary"},
 		{"id": "crow_mask", "name": "WARDROBE_CROW_MASK", "shape": "crow_mask",
-			"price": 800},
-		{"id": "scarf", "name": "WARDROBE_SCARF", "shape": "scarf", "price": 350},
+			"price": 800, "rarity": "epic"},
+		{"id": "scarf", "name": "WARDROBE_SCARF", "shape": "scarf", "price": 350, "rarity": "rare"},
 		{"id": "headphones", "name": "WARDROBE_HEADPHONES", "shape": "headphones",
-			"price": 450},
+			"price": 450, "rarity": "rare"},
+		{"id": "hair_short", "name": "WARDROBE_HAIR_SHORT", "shape": "hair_short",
+			"price": 150, "rarity": "common"},
+		{"id": "mohawk", "name": "WARDROBE_MOHAWK", "shape": "mohawk",
+			"price": 500, "rarity": "rare"},
+		{"id": "hair_white", "name": "WARDROBE_HAIR_WHITE", "shape": "hair_white",
+			"price": 650, "rarity": "rare"},
+		{"id": "hair_long", "name": "WARDROBE_HAIR_LONG", "shape": "hair_long",
+			"price": 850, "rarity": "epic"},
 	],
 	"top": [
-		{"id": "jacket", "name": "WARDROBE_JACKET", "shape": "jacket", "price": 0},
-		{"id": "armor", "name": "WARDROBE_ARMOR", "shape": "armor", "price": 600},
-		{"id": "hoodie", "name": "WARDROBE_HOODIE", "shape": "hoodie", "price": 250},
-		{"id": "coat", "name": "WARDROBE_COAT", "shape": "coat", "price": 500},
-		{"id": "shirt", "name": "WARDROBE_SHIRT", "shape": "shirt", "price": 100},
-		{"id": "cape", "name": "WARDROBE_CAPE", "shape": "cape", "price": 1200},
+		{"id": "jacket", "name": "WARDROBE_JACKET", "shape": "jacket", "price": 0, "rarity": "common"},
+		{"id": "armor", "name": "WARDROBE_ARMOR", "shape": "armor", "price": 600, "rarity": "rare"},
+		{"id": "hoodie", "name": "WARDROBE_HOODIE", "shape": "hoodie", "price": 250, "rarity": "common"},
+		{"id": "coat", "name": "WARDROBE_COAT", "shape": "coat", "price": 500, "rarity": "rare"},
+		{"id": "shirt", "name": "WARDROBE_SHIRT", "shape": "shirt", "price": 100, "rarity": "common"},
+		{"id": "cape", "name": "WARDROBE_CAPE", "shape": "cape", "price": 1200, "rarity": "legendary"},
 		{"id": "falcon_armor", "name": "WARDROBE_FALCON_ARMOR",
-			"shape": "falcon_armor", "price": 1400},
+			"shape": "falcon_armor", "price": 1400, "rarity": "legendary"},
 		{"id": "feather_cape", "name": "WARDROBE_FEATHER_CAPE",
-			"shape": "feather_cape", "price": 1600},
+			"shape": "feather_cape", "price": 1600, "rarity": "legendary"},
 	],
 	"pants": [
-		{"id": "tactical", "name": "WARDROBE_PANTS_TACTICAL", "shape": "tactical", "price": 0},
-		{"id": "camo", "name": "WARDROBE_PANTS_CAMO", "shape": "camo", "price": 300},
-		{"id": "shorts", "name": "WARDROBE_SHORTS", "shape": "shorts", "price": 150},
-		{"id": "armored", "name": "WARDROBE_PANTS_ARMORED", "shape": "armored", "price": 550},
+		{"id": "tactical", "name": "WARDROBE_PANTS_TACTICAL", "shape": "tactical",
+			"price": 0, "rarity": "common"},
+		{"id": "camo", "name": "WARDROBE_PANTS_CAMO", "shape": "camo", "price": 300, "rarity": "rare"},
+		{"id": "shorts", "name": "WARDROBE_SHORTS", "shape": "shorts", "price": 150, "rarity": "common"},
+		{"id": "armored", "name": "WARDROBE_PANTS_ARMORED", "shape": "armored",
+			"price": 550, "rarity": "rare"},
 	],
 	"shoes": [
-		{"id": "boots", "name": "WARDROBE_BOOTS", "shape": "boots", "price": 0},
-		{"id": "sneakers", "name": "WARDROBE_SNEAKERS", "shape": "sneakers", "price": 200},
-		{"id": "high", "name": "WARDROBE_SHOES_HIGH", "shape": "high", "price": 350},
-		{"id": "neon", "name": "WARDROBE_SHOES_NEON", "shape": "neon", "price": 700},
+		{"id": "boots", "name": "WARDROBE_BOOTS", "shape": "boots", "price": 0, "rarity": "common"},
+		{"id": "sneakers", "name": "WARDROBE_SNEAKERS", "shape": "sneakers",
+			"price": 200, "rarity": "common"},
+		{"id": "high", "name": "WARDROBE_SHOES_HIGH", "shape": "high", "price": 350, "rarity": "rare"},
+		{"id": "neon", "name": "WARDROBE_SHOES_NEON", "shape": "neon", "price": 700, "rarity": "epic"},
 	],
 	"gloves": [
-		{"id": "none", "name": "WARDROBE_NONE", "shape": "none", "price": 0},
-		{"id": "combat", "name": "WARDROBE_GLOVES_COMBAT", "shape": "combat", "price": 150},
-		{"id": "armored", "name": "WARDROBE_GLOVES_ARMORED", "shape": "armored", "price": 400},
-		{"id": "neon", "name": "WARDROBE_GLOVES_NEON", "shape": "neon", "price": 650},
+		{"id": "none", "name": "WARDROBE_NONE", "shape": "none", "price": 0, "rarity": "common"},
+		{"id": "combat", "name": "WARDROBE_GLOVES_COMBAT", "shape": "combat",
+			"price": 150, "rarity": "common"},
+		{"id": "armored", "name": "WARDROBE_GLOVES_ARMORED", "shape": "armored",
+			"price": 400, "rarity": "rare"},
+		{"id": "neon", "name": "WARDROBE_GLOVES_NEON", "shape": "neon", "price": 650, "rarity": "rare"},
 	],
 	"backpack": [
-		{"id": "none", "name": "WARDROBE_NONE", "shape": "none", "price": 0},
-		{"id": "pack", "name": "WARDROBE_PACK", "shape": "pack", "price": 250},
-		{"id": "jetpack", "name": "WARDROBE_JETPACK", "shape": "jetpack", "price": 1000},
-		{"id": "wings", "name": "WARDROBE_WINGS", "shape": "wings", "price": 1800},
-		{"id": "tank", "name": "WARDROBE_TANK", "shape": "tank", "price": 600},
+		{"id": "none", "name": "WARDROBE_NONE", "shape": "none", "price": 0, "rarity": "common"},
+		{"id": "pack", "name": "WARDROBE_PACK", "shape": "pack", "price": 250, "rarity": "common"},
+		{"id": "jetpack", "name": "WARDROBE_JETPACK", "shape": "jetpack",
+			"price": 1000, "rarity": "epic"},
+		{"id": "wings", "name": "WARDROBE_WINGS", "shape": "wings", "price": 1800, "rarity": "legendary"},
+		{"id": "tank", "name": "WARDROBE_TANK", "shape": "tank", "price": 600, "rarity": "rare"},
 		{"id": "falcon_wings", "name": "WARDROBE_FALCON_WINGS",
-			"shape": "falcon_wings", "price": 2200},
+			"shape": "falcon_wings", "price": 2200, "rarity": "legendary"},
 	],
 }
 
@@ -103,10 +139,10 @@ const COLORS := [
 
 ## Neon trim effects: glowing stripes/edges in the accent colour.
 const NEON := [
-	{"id": "none", "name": "WARDROBE_NEON_NONE", "price": 0},
-	{"id": "trim", "name": "WARDROBE_NEON_TRIM", "price": 400},
-	{"id": "glow", "name": "WARDROBE_NEON_GLOW", "price": 800},
-	{"id": "halo", "name": "WARDROBE_NEON_HALO", "price": 1200},
+	{"id": "none", "name": "WARDROBE_NEON_NONE", "price": 0, "rarity": "common"},
+	{"id": "trim", "name": "WARDROBE_NEON_TRIM", "price": 400, "rarity": "rare"},
+	{"id": "glow", "name": "WARDROBE_NEON_GLOW", "price": 800, "rarity": "epic"},
+	{"id": "halo", "name": "WARDROBE_NEON_HALO", "price": 1200, "rarity": "legendary"},
 ]
 
 ## Ready-made sets from the owner's reference art: one tap dresses the
@@ -169,7 +205,10 @@ static func default_look() -> Dictionary:
 
 
 ## A saved look made safe: every slot/colour/effect a known id, else the
-## default for that key. Unknown keys are dropped.
+## default for that key. Unknown keys are dropped. The optional
+## piece_colors / color_locks extensions keep only their valid parts
+## (known slots, known colour ids, no duplicate locks) and are omitted
+## entirely when nothing valid remains.
 static func normalize(look: Variant) -> Dictionary:
 	var out := default_look()
 	if not look is Dictionary:
@@ -180,13 +219,168 @@ static func normalize(look: Variant) -> Dictionary:
 			out[slot] = id
 	for key in ["main", "accent"]:
 		var id := str(look.get(key, ""))
-		if not color_of(id).is_equal_approx(Color.TRANSPARENT):
+		if _is_color_id(id):
 			out[key] = id
 	var neon_id := str(look.get("neon", ""))
 	for n: Dictionary in NEON:
 		if n.id == neon_id:
 			out.neon = neon_id
+	var raw_colors: Variant = look.get("piece_colors", {})
+	if raw_colors is Dictionary:
+		var clean_colors: Dictionary = {}
+		for slot in SLOTS:
+			var entry: Variant = raw_colors.get(slot, {})
+			if not entry is Dictionary:
+				continue
+			var clean_entry: Dictionary = {}
+			for key in ["main", "accent"]:
+				var color_id := str(entry.get(key, ""))
+				if _is_color_id(color_id):
+					clean_entry[key] = color_id
+			if not clean_entry.is_empty():
+				clean_colors[slot] = clean_entry
+		if not clean_colors.is_empty():
+			out["piece_colors"] = clean_colors
+	var raw_locks: Variant = look.get("color_locks", [])
+	if raw_locks is Array:
+		var clean_locks: Array = []
+		for slot in SLOTS:  # canonical slot order also de-duplicates
+			if raw_locks.has(slot):
+				clean_locks.append(slot)
+		if not clean_locks.is_empty():
+			out["color_locks"] = clean_locks
 	return out
+
+
+static func _is_color_id(id: String) -> bool:
+	return not color_of(id).is_equal_approx(Color.TRANSPARENT)
+
+
+## Rarity band for a price in Shadat: <300 common, <700 rare,
+## <1200 epic, otherwise legendary.
+static func rarity_for_price(price: int) -> String:
+	if price < 300:
+		return "common"
+	if price < 700:
+		return "rare"
+	if price < 1200:
+		return "epic"
+	return "legendary"
+
+
+## A catalogue entry's rarity (its stored field when valid, else the
+## band of its price).
+static func entry_rarity(entry: Dictionary) -> String:
+	var rarity := str(entry.get("rarity", ""))
+	if RARITIES.has(rarity):
+		return rarity
+	return rarity_for_price(int(entry.get("price", 0)))
+
+
+## The main/accent colour ids slot `slot` actually wears in `look`:
+## its piece_colors override when set, else the look's global colours.
+static func piece_color_ids(look: Dictionary, slot: String) -> Dictionary:
+	var clean := normalize(look)
+	var ids: Dictionary = {"main": str(clean.main), "accent": str(clean.accent)}
+	var overrides: Dictionary = clean.get("piece_colors", {})
+	var entry: Dictionary = overrides.get(slot, {})
+	for key in ["main", "accent"]:
+		if entry.has(key):
+			ids[key] = str(entry[key])
+	return ids
+
+
+## Whether slot `slot` is excluded from the uniform colour action.
+static func is_color_locked(look: Dictionary, slot: String) -> bool:
+	var locks: Array = normalize(look).get("color_locks", [])
+	return locks.has(slot)
+
+
+## A copy of `look` with slot `slot`'s `key` ("main"/"accent") colour
+## pinned to `color_id`, independent of the global colours.
+static func with_piece_color(look: Dictionary, slot: String, key: String,
+		color_id: String) -> Dictionary:
+	var out := normalize(look)
+	if not SLOTS.has(slot) or not ["main", "accent"].has(key) \
+			or not _is_color_id(color_id):
+		return out
+	var overrides: Dictionary = out.get("piece_colors", {})
+	var entry: Dictionary = overrides.get(slot, {})
+	entry[key] = color_id
+	overrides[slot] = entry
+	out["piece_colors"] = overrides
+	return normalize(out)
+
+
+## A copy of `look` with slot `slot`'s colour override for `key`
+## removed (both keys when `key` is ""), so it follows the globals.
+static func without_piece_color(look: Dictionary, slot: String,
+		key: String = "") -> Dictionary:
+	var out := normalize(look)
+	var overrides: Dictionary = out.get("piece_colors", {})
+	if not overrides.has(slot):
+		return out
+	if key.is_empty():
+		overrides.erase(slot)
+	else:
+		var entry: Dictionary = overrides[slot]
+		entry.erase(key)
+		if entry.is_empty():
+			overrides.erase(slot)
+		else:
+			overrides[slot] = entry
+	if overrides.is_empty():
+		out.erase("piece_colors")
+	else:
+		out["piece_colors"] = overrides
+	return normalize(out)
+
+
+## A copy of `look` with slot `slot` locked/unlocked for the uniform
+## colour action. Locking freezes the slot's current colours as its
+## own override, so later global/uniform changes leave it untouched;
+## unlocking keeps those colours until changed or cleared.
+static func with_color_lock(look: Dictionary, slot: String,
+		locked: bool) -> Dictionary:
+	var out := normalize(look)
+	if not SLOTS.has(slot):
+		return out
+	var locks: Array = out.get("color_locks", [])
+	if locked:
+		var ids := piece_color_ids(out, slot)
+		out = with_piece_color(out, slot, "main", str(ids.main))
+		out = with_piece_color(out, slot, "accent", str(ids.accent))
+		if not locks.has(slot):
+			locks.append(slot)
+	else:
+		locks.erase(slot)
+	if locks.is_empty():
+		out.erase("color_locks")
+	else:
+		out["color_locks"] = locks
+	return normalize(out)
+
+
+## The uniform colour action: every unlocked slot takes `color_id` as
+## its `key` ("main"/"accent") colour in one go — implemented by
+## setting the global colour and dropping that key's override on
+## unlocked slots, so they keep following the global afterwards.
+## Locked slots keep their colour: one without an override yet (e.g.
+## from an older save) is frozen at its current colour first.
+static func apply_uniform_color(look: Dictionary, key: String,
+		color_id: String) -> Dictionary:
+	var out := normalize(look)
+	if not ["main", "accent"].has(key) or not _is_color_id(color_id):
+		return out
+	for slot in SLOTS:
+		if is_color_locked(out, slot):
+			var ids := piece_color_ids(out, slot)
+			out = with_piece_color(out, slot, key, str(ids[key]))
+	out[key] = color_id
+	for slot in SLOTS:
+		if not is_color_locked(out, slot):
+			out = without_piece_color(out, slot, key)
+	return normalize(out)
 
 
 ## The catalogue entry for piece `id` in `slot`, {} when unknown.

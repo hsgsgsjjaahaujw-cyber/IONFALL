@@ -12,10 +12,23 @@ const WEAPON_FILES := ["pulse_rifle", "burst_rifle", "flux_smg", "scatter_gun",
 		"rail_sniper", "arc_launcher", "lmg", "mag_pistol", "frag_grenade", "melee",
 		"void_rifle", "storm_pistol"]
 const PASS_LEVELS := 20
+## Weekly missions: id, label key, goal, weekly_progress field, Shadat.
+## Bigger goals/rewards than the lifetime missions; progress and claims
+## reset each week (Profile.data.weekly_progress / claim_weekly_mission).
+const WEEKLY_MISSIONS := [
+	["weekly_kills_50", "LOBBY_MISSION_KILLS", 50, "kills", 600],
+	["weekly_wins_5", "LOBBY_MISSION_WINS", 5, "wins", 800],
+	["weekly_matches_15", "LOBBY_MISSION_MATCHES", 15, "matches", 500],
+	["weekly_headshots_25", "LOBBY_MISSION_HEADSHOTS", 25, "headshots", 700],
+	["weekly_kills_150", "LOBBY_MISSION_KILLS", 150, "kills", 1500],
+]
 
 var kind: int = Kind.WEAPONS
 var _column: VBoxContainer
 var _crate_note: String = ""  ## last crate reveal, kept across rebuilds
+var _preview_weapon: String = ""  ## weapon shown in the 3D preview
+var _preview_pivot: Node3D  ## rotating holder inside the preview viewport
+var _preview_viewport: SubViewport
 
 
 func _init(p_kind: int = Kind.WEAPONS) -> void:
@@ -64,10 +77,20 @@ func open() -> void:
 
 func close() -> void:
 	visible = false
+	if is_instance_valid(_preview_viewport):
+		_preview_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	closed.emit()
 
 
+## Slow turntable for the weapon preview.
+func _process(delta: float) -> void:
+	if visible and kind == Kind.WEAPONS and is_instance_valid(_preview_pivot):
+		_preview_pivot.rotation.y += delta * 0.7
+
+
 func _rebuild() -> void:
+	_preview_pivot = null
+	_preview_viewport = null
 	for child in _column.get_children():
 		child.queue_free()
 	match kind:
@@ -112,11 +135,12 @@ func _stat_bar(box: VBoxContainer, key: String, value: float) -> void:
 class WeaponArt:
 	extends Control
 	var weapon_id: StringName
+	var tint: Color = UiStyle.ACCENT  ## the equipped skin's energy colour
 
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.06, 0.04, 0.9))
-		draw_rect(Rect2(Vector2.ZERO, size), UiStyle.ACCENT, false, 2.0)
-		WeaponIcons.draw(self, weapon_id, Rect2(Vector2(14, 10), size - Vector2(28, 20)), UiStyle.ACCENT)
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.04, 0.02, 0.09, 0.92))
+		draw_rect(Rect2(Vector2.ZERO, size), tint, false, 2.0)
+		WeaponIcons.draw(self, weapon_id, Rect2(Vector2(14, 10), size - Vector2(28, 20)), tint)
 
 
 func _build_weapons() -> void:
@@ -126,6 +150,7 @@ func _build_weapons() -> void:
 	var balance := UiStyle.label("", &"HeaderLabel")
 	balance.text = tr("LOBBY_WEAPON_BALANCE") % Profile.data.coins()
 	_column.add_child(balance)
+	_build_weapon_preview()
 	var kills: Dictionary = Profile.data.stats().get("weapon_kills", {})
 	for file in WEAPON_FILES:
 		var w: Resource = load("res://data/weapons/%s.tres" % file)
@@ -135,8 +160,10 @@ func _build_weapons() -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 18)
 		box.add_child(row)
+		var skin_id: String = Profile.data.weapon_skin(file)
 		var art := WeaponArt.new()
 		art.weapon_id = StringName(file)
+		art.tint = WeaponModels.skin_color(skin_id)
 		art.custom_minimum_size = Vector2(240, 92)
 		row.add_child(art)
 		var info := VBoxContainer.new()
@@ -191,6 +218,116 @@ func _build_weapons() -> void:
 				adopt.text = "LOBBY_WEAPON_ADOPT"
 				adopt.pressed.connect(_adopt_weapon.bind(file))
 			upgrade_row.add_child(adopt)
+		_build_skin_row(box, file, skin_id)
+
+
+## Skin picker for one weapon: current skin + rarity, then one chip per
+## skin in its energy colour. Picking saves through the profile and moves
+## the 3D preview to this weapon so the new look is on show.
+func _build_skin_row(box: VBoxContainer, file: String, skin_id: String) -> void:
+	var skin := WeaponModels.skin_by_id(skin_id)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 12)
+	box.add_child(head)
+	head.add_child(UiStyle.label("LOBBY_WEAPON_SKIN", &"DimLabel"))
+	var current := UiStyle.label("", &"DimLabel")
+	current.text = tr(str(skin.get("name", "SKIN_DEFAULT"))) + " · " \
+			+ tr(WeaponModels.rarity_name_key(str(skin.get("rarity", "common"))))
+	current.add_theme_color_override("font_color", WeaponModels.skin_color(skin_id))
+	head.add_child(current)
+	var chips := HBoxContainer.new()
+	chips.add_theme_constant_override("separation", 8)
+	box.add_child(chips)
+	for entry: Dictionary in WeaponModels.SKINS:
+		var entry_id := str(entry.id)
+		var chip := UiStyle.menu_button("", &"GhostButton")
+		chip.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		chip.custom_minimum_size = Vector2(0, 48)
+		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chip.text = ("✓ " if entry_id == skin_id else "") + tr(str(entry.name))
+		var chip_color: Color = entry.color
+		chip.add_theme_color_override("font_color", chip_color)
+		chip.add_theme_color_override("font_hover_color", chip_color)
+		chip.add_theme_color_override("font_disabled_color", chip_color)
+		chip.disabled = entry_id == skin_id
+		chip.pressed.connect(_select_skin.bind(file, entry_id))
+		chips.add_child(chip)
+
+
+func _select_skin(file: String, skin_id: String) -> void:
+	Profile.set_weapon_skin(file, skin_id)
+	_preview_weapon = file
+	_rebuild()
+
+
+## Rotating 3D preview of the previewed weapon (the adopted primary until
+## a skin is picked) wearing its saved skin, on a violet-black stage.
+func _build_weapon_preview() -> void:
+	if not WEAPON_FILES.has(_preview_weapon):
+		_preview_weapon = Profile.data.primary_weapon()
+	if not WEAPON_FILES.has(_preview_weapon):
+		_preview_weapon = "pulse_rifle"
+	var skin_id: String = Profile.data.weapon_skin(_preview_weapon)
+	var skin := WeaponModels.skin_by_id(skin_id)
+	var box := _card()
+	var title := UiStyle.label("", &"HeaderLabel", HORIZONTAL_ALIGNMENT_CENTER)
+	title.text = tr("LOBBY_WEAPON_PREVIEW") % [
+		tr("WEAPON_" + _preview_weapon.to_upper()),
+		tr(str(skin.get("name", "SKIN_DEFAULT")))]
+	title.add_theme_color_override("font_color", WeaponModels.skin_color(skin_id))
+	box.add_child(title)
+	var container := SubViewportContainer.new()
+	container.stretch = true
+	container.mouse_filter = Control.MOUSE_FILTER_IGNORE  # let the list scroll over it
+	container.custom_minimum_size = Vector2(0, 250)
+	container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(container)
+	_preview_viewport = SubViewport.new()
+	_preview_viewport.own_world_3d = true
+	_preview_viewport.msaa_3d = Viewport.MSAA_2X
+	_preview_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	container.add_child(_preview_viewport)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.04, 0.02, 0.09)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.62, 0.5, 0.9)
+	env.ambient_light_energy = 0.75
+	var world_env := WorldEnvironment.new()
+	world_env.environment = env
+	_preview_viewport.add_child(world_env)
+	var light := DirectionalLight3D.new()
+	light.rotation_degrees = Vector3(-38.0, -32.0, 0.0)
+	light.light_energy = 1.25
+	light.shadow_enabled = false
+	_preview_viewport.add_child(light)
+	var camera := Camera3D.new()
+	camera.fov = 38.0
+	# Basis.looking_at instead of look_at: the viewport may not be inside
+	# the tree yet on the frame the panel is rebuilt.
+	camera.transform = Transform3D(
+			Basis.looking_at(Vector3(-0.58, -0.22, -0.38).normalized(), Vector3.UP),
+			Vector3(0.58, 0.2, 0.34))
+	_preview_viewport.add_child(camera)
+	_preview_pivot = Node3D.new()
+	_preview_viewport.add_child(_preview_pivot)
+	var model: Node3D = null
+	if _preview_weapon == WeaponModels.GRENADE:
+		model = WeaponModels.grenade(0.3)
+		model.position.y = -0.15
+	elif WeaponModels.has(StringName(_preview_weapon)):
+		model = WeaponModels.instantiate(StringName(_preview_weapon))
+		# Long guns (sniper/LMG) shrink a little so the turntable fits.
+		var def: Array = WeaponModels.MODELS[StringName(_preview_weapon)]
+		var fit := minf(1.0, 0.44 / maxf(float(def[0]), 0.01))
+		model.scale = Vector3.ONE * fit
+	if model != null:
+		_preview_pivot.add_child(model)
+	else:
+		# Melee has no 3D model yet; its skin still tints the card icon.
+		var note := UiStyle.label("LOBBY_WEAPON_PREVIEW_NONE", &"DimLabel",
+				HORIZONTAL_ALIGNMENT_CENTER)
+		box.add_child(note)
 
 
 func _adopt_weapon(file: String) -> void:
@@ -347,27 +484,54 @@ func _build_missions() -> void:
 	_column.add_child(UiStyle.label("LOBBY_MISSIONS_SUB", &"DimLabel"))
 	var claimed: Array = Array(Profile.data.data.get("missions_claimed", []))
 	for m in _missions():
-		var box := _card()
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 16)
-		box.add_child(row)
-		var label := UiStyle.label("", &"HeaderLabel")
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		label.text = tr(m[1]) % [mini(int(m[3]), int(m[2])), int(m[2]), int(m[4])]
-		row.add_child(label)
-		var button := UiStyle.menu_button("", &"PrimaryButton")
-		button.custom_minimum_size = Vector2(220, 52)
-		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		if claimed.has(m[0]):
-			button.text = "LOBBY_CLAIMED"
-			button.disabled = true
-		elif int(m[3]) >= int(m[2]):
-			button.text = "LOBBY_CLAIM"
-			button.pressed.connect(_claim_mission.bind(String(m[0]), int(m[4])))
-		else:
-			button.text = "LOBBY_LOCKED"
-			button.disabled = true
-		row.add_child(button)
+		_add_mission_row(
+				tr(str(m[1])) % [mini(int(m[3]), int(m[2])), int(m[2]), int(m[4])],
+				claimed.has(m[0]), int(m[3]) >= int(m[2]),
+				_claim_mission.bind(String(m[0]), int(m[4])))
+	# Weekly missions under the lifetime ones: this week's progress only,
+	# bigger rewards, claims reset with the week.
+	_column.add_child(UiStyle.label("LOBBY_WEEKLY_TITLE", &"HeaderLabel"))
+	_column.add_child(UiStyle.label("LOBBY_WEEKLY_SUB", &"DimLabel"))
+	var today := Time.get_date_string_from_system()
+	var progress: Dictionary = Profile.data.weekly_progress(today)
+	var weekly_claimed: Array = Array(progress.get("claimed", []))
+	for m in WEEKLY_MISSIONS:
+		var value := int(progress.get(str(m[3]), 0))
+		_add_mission_row(
+				tr(str(m[1])) % [mini(value, int(m[2])), int(m[2]), int(m[4])],
+				weekly_claimed.has(m[0]), value >= int(m[2]),
+				_claim_weekly_mission.bind(String(m[0]), int(m[4])))
+
+
+## One mission card: progress line plus claim/claimed/locked button.
+func _add_mission_row(text: String, is_claimed: bool, ready: bool,
+		on_claim: Callable) -> void:
+	var box := _card()
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	box.add_child(row)
+	var label := UiStyle.label("", &"HeaderLabel")
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.text = text
+	row.add_child(label)
+	var button := UiStyle.menu_button("", &"PrimaryButton")
+	button.custom_minimum_size = Vector2(220, 52)
+	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if is_claimed:
+		button.text = "LOBBY_CLAIMED"
+		button.disabled = true
+	elif ready:
+		button.text = "LOBBY_CLAIM"
+		button.pressed.connect(on_claim)
+	else:
+		button.text = "LOBBY_LOCKED"
+		button.disabled = true
+	row.add_child(button)
+
+
+func _claim_weekly_mission(id: String, reward: int) -> void:
+	Profile.claim_weekly_mission(id, reward, Time.get_date_string_from_system())
+	_rebuild()
 
 
 func _claim_mission(id: String, reward: int) -> void:

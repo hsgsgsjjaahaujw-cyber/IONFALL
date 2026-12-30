@@ -42,6 +42,23 @@ const GRENADE := "frag_grenade"
 ## on a phone. Only one of the two draws at a time.
 const FAR_RANGE := 5.0
 const FAR_MARGIN := 0.5
+## Weapon skins (MX1): id, name key, rarity, energy colour. The pick per
+## weapon lives in the profile (Profile.data.weapon_skin / set_weapon_skin);
+## instantiate() tints the model with it, so the held weapon, third-person
+## rigs and pickups all show the skin with no caller changes. "default"
+## leaves the model untouched.
+const SKINS := [
+	{"id": "default", "name": "SKIN_DEFAULT", "rarity": "common",
+		"color": Color(0.91, 0.7, 0.24)},
+	{"id": "violet", "name": "SKIN_VIOLET", "rarity": "epic",
+		"color": Color(0.55, 0.25, 1.0)},
+	{"id": "gold", "name": "SKIN_GOLD", "rarity": "legendary",
+		"color": Color(1.0, 0.76, 0.18)},
+	{"id": "red", "name": "SKIN_RED", "rarity": "rare",
+		"color": Color(1.0, 0.16, 0.22)},
+	{"id": "blue", "name": "SKIN_BLUE", "rarity": "rare",
+		"color": Color(0.2, 0.62, 1.0)},
+]
 
 
 ## Every model file, for loading ahead of a match.
@@ -71,7 +88,9 @@ static func instantiate(id: StringName) -> Node3D:
 	if not MODELS.has(id):
 		return null
 	var def: Array = MODELS[id]
-	return instantiate_with(id, def[2], def[3], def[4])
+	var root := instantiate_with(id, def[2], def[3], def[4])
+	apply_skin(root, _local_skin(String(id)))
+	return root
 
 
 ## instantiate() with the muzzle, handle and support points given (as in
@@ -107,8 +126,87 @@ static func grenade(height: float) -> Node3D:
 	model.scale = Vector3.ONE * height / (SOURCE_HALF * 2.0)
 	model.position.y = height * 0.5
 	root.add_child(model)
+	apply_skin(root, _local_skin(GRENADE))
 	RenderLayers.mark_dynamic(root)
 	return root
+
+
+## The catalogue entry for skin `skin_id`, {} when unknown.
+static func skin_by_id(skin_id: String) -> Dictionary:
+	for skin: Dictionary in SKINS:
+		if str(skin.id) == skin_id:
+			return skin
+	return {}
+
+
+## Energy colour of skin `skin_id` (gold for default/unknown).
+static func skin_color(skin_id: String) -> Color:
+	var skin := skin_by_id(skin_id)
+	return skin.color if not skin.is_empty() else Color(0.91, 0.7, 0.24)
+
+
+## Translation key for a rarity id, on the outfits' scale.
+static func rarity_name_key(rarity: String) -> String:
+	match rarity:
+		"rare":
+			return "RARITY_RARE"
+		"epic":
+			return "RARITY_EPIC"
+		"legendary":
+			return "RARITY_LEGENDARY"
+	return "RARITY_COMMON"
+
+
+## Tints every mesh under `root` with skin `skin_id`: the body colour is
+## pulled toward the skin colour and the material emits it, so the weapon
+## reads as energised in hand. Materials are duplicated first — the loaded
+## GLB shares them across instances, and the tint must not leak. The
+## default (or an unknown) skin leaves the model exactly as authored.
+static func apply_skin(root: Node3D, skin_id: String) -> void:
+	var skin := skin_by_id(skin_id)
+	if root == null or skin.is_empty() or skin_id == "default":
+		return
+	var tint: Color = skin.color
+	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		for surface in mi.mesh.get_surface_count():
+			var base := mi.get_active_material(surface)
+			var mat: StandardMaterial3D
+			if base is StandardMaterial3D:
+				mat = (base as StandardMaterial3D).duplicate() as StandardMaterial3D
+			elif base == null:
+				mat = StandardMaterial3D.new()
+			else:
+				continue  # shader materials keep their own look
+			mat.albedo_color = mat.albedo_color.lerp(
+					Color(tint.r, tint.g, tint.b, mat.albedo_color.a), 0.55)
+			mat.emission_enabled = true
+			mat.emission = tint
+			mat.emission_energy_multiplier = 0.85
+			if skin_id == "gold":
+				mat.metallic = maxf(mat.metallic, 0.85)
+				mat.roughness = minf(mat.roughness, 0.32)
+			mi.set_surface_override_material(surface, mat)
+
+
+## The local player's saved skin for `weapon_id`, "default" when there is
+## no profile (editor @tool previews, dedicated server warmup). Looked up
+## through the scene tree so this presentation script stays loadable
+## without the Profile autoload.
+static func _local_skin(weapon_id: String) -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null:
+		return "default"
+	var profile: Node = tree.root.get_node_or_null("Profile")
+	if profile == null:
+		return "default"
+	var data: Object = profile.get("data") as Object
+	if data == null or not data.has_method("weapon_skin"):
+		return "default"
+	var skin_id := str(data.call("weapon_skin", weapon_id))
+	return skin_id if not skin_by_id(skin_id).is_empty() else "default"
 
 
 static func _load(name: String) -> Node3D:

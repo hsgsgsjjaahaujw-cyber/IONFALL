@@ -17,6 +17,10 @@ enum Tab { CUSTOMIZE, STATS }
 var customize := CustomizeView.new()
 var _tabs := TabContainer.new()
 var _column: VBoxContainer
+var _bg_art := TextureRect.new()
+var _id_label: Label
+var _copy_button: Button
+var _bg_picker: OptionButton
 var _name: Label
 var _badge: Label
 var _xp_bar: ProgressBar
@@ -35,8 +39,15 @@ var _idle := PlayerSimState.new()
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	# Changeable profile background art (ProfileData.PROFILE_BGS) under a
+	# dark veil so the Arabic text stays readable over any pick.
+	_bg_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_bg_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_bg_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bg_art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_bg_art)
 	var bg := ColorRect.new()
-	bg.color = Color(UiStyle.BG, 0.94)
+	bg.color = Color(UiStyle.BG, 0.82)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	var margin := MarginContainer.new()
@@ -99,6 +110,24 @@ func _init() -> void:
 	_name = UiStyle.label("", &"HeaderLabel")
 	_name.add_theme_font_size_override("font_size", 32)
 	info.add_child(_name)
+	var id_row := HBoxContainer.new()
+	id_row.add_theme_constant_override("separation", 10)
+	info.add_child(id_row)
+	_id_label = UiStyle.label("", &"DimLabel")
+	id_row.add_child(_id_label)
+	_copy_button = Button.new()
+	_copy_button.text = tr("PROFILE_COPY_ID")
+	_copy_button.pressed.connect(_copy_account_id)
+	id_row.add_child(_copy_button)
+	var bg_row := HBoxContainer.new()
+	bg_row.add_theme_constant_override("separation", 10)
+	info.add_child(bg_row)
+	bg_row.add_child(UiStyle.label("PROFILE_BG", &"DimLabel"))
+	_bg_picker = OptionButton.new()
+	for bg_id in ProfileData.PROFILE_BGS:
+		_bg_picker.add_item(tr("PROFILE_BG_" + bg_id.to_upper()))
+	_bg_picker.item_selected.connect(_on_bg_selected)
+	bg_row.add_child(_bg_picker)
 	_xp_bar = ProgressBar.new()
 	_xp_bar.custom_minimum_size.y = 8
 	_xp_bar.show_percentage = false
@@ -199,10 +228,39 @@ func _tile(value: String, caption: String, sub: String = "") -> Control:
 	return tile
 
 
+const BG_ART := {
+	"lobby": "res://ui/art/lobby_bg.b64",
+	"city": "res://ui/art/card_city.b64",
+	"village": "res://ui/art/card_village.b64",
+	"desert": "res://ui/art/card_desert.b64",
+	"snow": "res://ui/art/card_snow.b64",
+	"event": "res://ui/art/event_shadow.b64",
+}
+
+
+func _refresh_bg() -> void:
+	var bg_id := Profile.data.profile_bg()
+	_bg_art.texture = Art.texture(str(BG_ART.get(bg_id, BG_ART.lobby)))
+	_bg_picker.selected = maxi(ProfileData.PROFILE_BGS.find(bg_id), 0)
+
+
+func _on_bg_selected(index: int) -> void:
+	if Profile.set_profile_bg(ProfileData.PROFILE_BGS[index]):
+		_refresh_bg()
+
+
+func _copy_account_id() -> void:
+	DisplayServer.clipboard_set(Profile.data.account_id())
+	_copy_button.text = tr("PROFILE_COPIED")
+
+
 ## `player_name`: the callsign in the menu's name field.
 func open(player_name: String, tab: Tab = Tab.CUSTOMIZE) -> void:
 	customize.load_profile(player_name)
 	_rebuild_preview()
+	_refresh_bg()
+	_id_label.text = tr("PROFILE_ACCOUNT_ID") % Profile.data.account_id()
+	_copy_button.text = tr("PROFILE_COPY_ID")
 	var d := Profile.data
 	var s := d.stats()
 	var lv := ProfileData.level_for(d.xp())

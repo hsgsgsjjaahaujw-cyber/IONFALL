@@ -8,27 +8,28 @@ extends RefCounted
 ## palette index, which is what tints the character rig everywhere.
 
 ## id, name key, price in Shadat, palette index, card colours [main, accent].
-## Premium suits also carry "rarity" (rare/epic/legendary, shown in the shop)
-## and may carry "gems": a gem price instead of Shadat (legendary suits are
+## Every suit carries "rarity" (common/rare/epic/legendary, shown in the
+## shop with its rarity colour). A suit may carry "gems": a gem price
+## instead of Shadat (legendary suits are
 ## bought with gems earned from victory crates, and are not in crates).
 const CATALOG := [
-	{"id": "desert", "name": "OUTFIT_DESERT", "price": 0, "palette": 12,
+	{"id": "desert", "name": "OUTFIT_DESERT", "price": 0, "palette": 12, "rarity": "common",
 		"main": Color(0.76, 0.66, 0.45), "accent": Color(0.45, 0.38, 0.24)},
-	{"id": "olive", "name": "OUTFIT_OLIVE", "price": 150, "palette": 13,
+	{"id": "olive", "name": "OUTFIT_OLIVE", "price": 150, "palette": 13, "rarity": "common",
 		"main": Color(0.38, 0.44, 0.26), "accent": Color(0.2, 0.24, 0.14)},
-	{"id": "night", "name": "OUTFIT_NIGHT", "price": 300, "palette": 14,
+	{"id": "night", "name": "OUTFIT_NIGHT", "price": 300, "palette": 14, "rarity": "common",
 		"main": Color(0.13, 0.15, 0.2), "accent": Color(0.35, 0.9, 1.0)},
-	{"id": "urban", "name": "OUTFIT_URBAN", "price": 450, "palette": 15,
+	{"id": "urban", "name": "OUTFIT_URBAN", "price": 450, "palette": 15, "rarity": "common",
 		"main": Color(0.45, 0.48, 0.52), "accent": Color(0.22, 0.24, 0.28)},
-	{"id": "gold", "name": "OUTFIT_GOLD", "price": 900, "palette": 16,
+	{"id": "gold", "name": "OUTFIT_GOLD", "price": 900, "palette": 16, "rarity": "rare",
 		"main": Color(0.85, 0.66, 0.25), "accent": Color(0.45, 0.32, 0.1)},
-	{"id": "crimson", "name": "OUTFIT_CRIMSON", "price": 1200, "palette": 17,
+	{"id": "crimson", "name": "OUTFIT_CRIMSON", "price": 1200, "palette": 17, "rarity": "rare",
 		"main": Color(0.55, 0.14, 0.16), "accent": Color(0.2, 0.05, 0.06)},
-	{"id": "royal_violet", "name": "OUTFIT_ROYAL_VIOLET", "price": 1500, "palette": 18,
+	{"id": "royal_violet", "name": "OUTFIT_ROYAL_VIOLET", "price": 1500, "palette": 18, "rarity": "rare",
 		"main": Color(0.5, 0.22, 1.0), "accent": Color(0.85, 0.66, 0.25)},
-	{"id": "scarlet", "name": "OUTFIT_SCARLET", "price": 1600, "palette": 20,
+	{"id": "scarlet", "name": "OUTFIT_SCARLET", "price": 1600, "palette": 20, "rarity": "rare",
 		"main": Color(0.9, 0.12, 0.18), "accent": Color(0.08, 0.05, 0.12)},
-	{"id": "royal_gold", "name": "OUTFIT_ROYAL_GOLD", "price": 1800, "palette": 19,
+	{"id": "royal_gold", "name": "OUTFIT_ROYAL_GOLD", "price": 1800, "palette": 19, "rarity": "epic",
 		"main": Color(1.0, 0.78, 0.15), "accent": Color(0.35, 0.15, 0.6)},
 	{"id": "shadow_assassin", "name": "OUTFIT_SHADOW_ASSASSIN", "price": 2500, "palette": 21,
 		"rarity": "rare",
@@ -81,16 +82,31 @@ static func wear(id: String) -> bool:
 	return true
 
 
-## Translation key for a suit's rarity label, "" for the plain suits.
+## Translation key for a suit's rarity label. Every suit in CATALOG has a
+## rarity; anything unknown reads as common rather than showing nothing.
 static func rarity_key(outfit: Dictionary) -> String:
-	match str(outfit.get("rarity", "")):
+	match str(outfit.get("rarity", "common")):
 		"rare":
 			return "RARITY_RARE"
 		"epic":
 			return "RARITY_EPIC"
 		"legendary":
 			return "RARITY_LEGENDARY"
-	return ""
+	return "RARITY_COMMON"
+
+
+## Label colour per rarity, shared by the shop cards (and weapon skins use
+## the same scale): lavender-grey common, ion blue rare, royal violet
+## epic, MX1 gold legendary.
+static func rarity_color(outfit: Dictionary) -> Color:
+	match str(outfit.get("rarity", "common")):
+		"rare":
+			return Color(0.35, 0.75, 1.0)
+		"epic":
+			return Color(0.72, 0.45, 1.0)
+		"legendary":
+			return Color(1.0, 0.78, 0.2)
+	return Color(0.78, 0.74, 0.88)
 
 
 ## Suit ids a victory crate may pay: the Shadat suits, except the free one

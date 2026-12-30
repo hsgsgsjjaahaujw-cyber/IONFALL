@@ -39,6 +39,38 @@ func test_menu_art_exists() -> void:
 		assert_gt(tex.get_width(), 0, path + " has pixels")
 
 
+## Every playable map's card facts: a description key, a combat-type
+## key, and the documented play area from its layout file (the battle
+## screen shows size, total area and combat type from these). If a
+## layout's play area changes, update Maps and this table together.
+func test_playable_maps_have_card_facts() -> void:
+	var expected := {
+		"city": Vector2(64, 48),
+		"village": Vector2(72, 52),
+		"station": Vector2(48, 40),
+		"spire": Vector2(72, 56),
+		"foundry": Vector2(56, 40),
+	}
+	for id: String in Maps.PLAYABLE:
+		assert_true(expected.has(id), "%s documented in the test table" % id)
+		assert_eq(Maps.size_m(id), expected[id], "%s play area" % id)
+		assert_eq(Maps.area_m2(id), int(expected[id].x * expected[id].y), "%s area m2" % id)
+		assert_false(Maps.blurb_key(id).is_empty(), "%s blurb key" % id)
+		assert_false(Maps.combat_key(id).is_empty(), "%s combat key" % id)
+
+
+## Unknown and unplayable maps report no card facts instead of
+## inventing some, and the coming desert/snow cards are not playable
+## (their menu tiles stay disabled).
+func test_unplayable_maps_have_no_card_facts() -> void:
+	assert_eq(Maps.size_m("nonsense"), Vector2.ZERO)
+	assert_eq(Maps.area_m2("nonsense"), 0)
+	assert_eq(Maps.blurb_key("nonsense"), "")
+	assert_eq(Maps.combat_key("test_arena"), "")
+	assert_false(Maps.PLAYABLE.has("desert"), "desert is coming, not playable")
+	assert_false(Maps.PLAYABLE.has("snow"), "snow is coming, not playable")
+
+
 func test_match_uses_the_saved_map() -> void:
 	Settings.set_value("profile", "map", "spire")
 	assert_eq(MatchConfig.make(MatchConfig.Mode.OFFLINE, "Tester").map, "spire")

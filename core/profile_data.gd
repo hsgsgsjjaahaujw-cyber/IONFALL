@@ -5,7 +5,13 @@ extends RefCounted
 ## split vs players / vs bots, XP and levels, and idempotent application of
 ## match results (each result id once; the last 200 ids are kept).
 
-const SCHEMA_VERSION := 6
+const SCHEMA_VERSION := 7
+
+## v7 (MX1): local account id, profile background, saved custom outfits,
+## per-weapon skins and weekly-mission state.
+const PROFILE_BGS := ["lobby", "city", "village", "desert", "snow", "event"]
+const WEAPON_SKINS := ["default", "violet", "gold", "red", "blue"]
+const MAX_CUSTOM_OUTFITS := 12
 const MAX_APPLIED_IDS := 200
 const TICK_RATE := 60  ## simulation ticks per second (sim/sim.gd), for time played
 
@@ -92,6 +98,42 @@ static func _migrate_5_to_6(d: Dictionary) -> Dictionary:
 	d["stats"] = stats
 	return d
 
+## v7 (MX1): account id (generated once, then stable), profile
+## background pick, custom outfits, weapon skins, weekly missions.
+static func _migrate_6_to_7(d: Dictionary) -> Dictionary:
+	if not _valid_account_id(str(d.get("account_id", ""))):
+		d["account_id"] = _generate_account_id()
+	if not PROFILE_BGS.has(str(d.get("profile_bg", ""))):
+		d["profile_bg"] = "lobby"
+	if not d.get("custom_outfits", null) is Array:
+		d["custom_outfits"] = []
+	if not d.get("weapon_skins", null) is Dictionary:
+		d["weapon_skins"] = {}
+	if not d.get("weekly", null) is Dictionary:
+		d["weekly"] = {}
+	return d
+
+
+static func _valid_account_id(id: String) -> bool:
+	if not id.begins_with("MX1-") or id.length() != 10:
+		return false
+	for i in range(4, 10):
+		var c := id[i]
+		if not ((c >= "A" and c <= "Z") or (c >= "0" and c <= "9")):
+			return false
+	return true
+
+
+static func _generate_account_id() -> String:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var alphabet := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+	var out := "MX1-"
+	for i in 6:
+		out += alphabet[rng.randi_range(0, alphabet.length() - 1)]
+	return out
+
+
 var data: Dictionary = {}
 
 
@@ -113,6 +155,11 @@ static func fresh() -> ProfileData:
 		"victory_crates": 0,
 		"primary_weapon": "",
 		"wardrobe": Wardrobe.default_look(),
+		"account_id": _generate_account_id(),
+		"profile_bg": "lobby",
+		"custom_outfits": [],
+		"weapon_skins": {},
+		"weekly": {},
 	}
 	return p
 
@@ -182,6 +229,8 @@ static func migrate(d: Dictionary) -> Dictionary:
 				d = _migrate_4_to_5(d)
 			5:
 				d = _migrate_5_to_6(d)
+			6:
+				d = _migrate_6_to_7(d)
 			_:
 				return {}
 		version += 1
@@ -227,6 +276,14 @@ func _normalize() -> void:
 	data.victory_crates = maxi(int(data.get("victory_crates", 0)), 0)
 	data.primary_weapon = str(data.get("primary_weapon", ""))
 	data.wardrobe = Wardrobe.normalize(data.get("wardrobe", {}))
+	if not _valid_account_id(str(data.get("account_id", ""))):
+		data.account_id = _generate_account_id()
+	if not PROFILE_BGS.has(str(data.get("profile_bg", ""))):
+		data.profile_bg = "lobby"
+	data.custom_outfits = _clean_custom_outfits(data.get("custom_outfits", []))
+	data.weapon_skins = _clean_weapon_skins(data.get("weapon_skins", {}))
+	if not data.get("weekly", null) is Dictionary:
+		data.weekly = {}
 
 
 # --- Progress ---
@@ -611,3 +668,179 @@ func wardrobe() -> Dictionary:
 ## Saves a look (validated through Wardrobe.normalize).
 func set_wardrobe(look: Dictionary) -> void:
 	data.wardrobe = Wardrobe.normalize(look)
+
+
+# --- Account id, profile background, custom outfits, weapon skins (v7) ---
+
+## The stable local account id ("MX1-XXXXXX"), generated on first use
+## and persisted with the next save. Local only: no server account yet.
+func account_id() -> String:
+	if not _valid_account_id(str(data.get("account_id", ""))):
+		data.account_id = _generate_account_id()
+	return str(data.account_id)
+
+
+func profile_bg() -> String:
+	var bg := str(data.get("profile_bg", "lobby"))
+	return bg if PROFILE_BGS.has(bg) else "lobby"
+
+
+func set_profile_bg(id: String) -> bool:
+	if not PROFILE_BGS.has(id):
+		return false
+	data.profile_bg = id
+	return true
+
+
+static func _clean_custom_outfits(raw: Variant) -> Array:
+	var out: Array = []
+	if not raw is Array:
+		return out
+	var seen := {}
+	for entry in raw:
+		if not entry is Dictionary:
+			continue
+		var outfit_name := str(entry.get("name", "")).strip_edges()
+		if outfit_name.is_empty() or seen.has(outfit_name):
+			continue
+		seen[outfit_name] = true
+		out.append({"name": outfit_name.left(24),
+				"look": Wardrobe.normalize(entry.get("look", {}))})
+		if out.size() >= MAX_CUSTOM_OUTFITS:
+			break
+	return out
+
+
+## Saved custom outfits: [{name, look}], newest last.
+func custom_outfits() -> Array:
+	return _clean_custom_outfits(data.get("custom_outfits", []))
+
+
+## Saves `look` under `outfit_name` (replacing a same-named outfit).
+## False: empty name, or the 12-outfit cap with a new name.
+func save_custom_outfit(outfit_name: String, look: Dictionary) -> bool:
+	var clean_name := outfit_name.strip_edges().left(24)
+	if clean_name.is_empty():
+		return false
+	var outfits := custom_outfits()
+	for i in outfits.size():
+		if str(outfits[i].name) == clean_name:
+			outfits[i] = {"name": clean_name, "look": Wardrobe.normalize(look)}
+			data.custom_outfits = outfits
+			return true
+	if outfits.size() >= MAX_CUSTOM_OUTFITS:
+		return false
+	outfits.append({"name": clean_name, "look": Wardrobe.normalize(look)})
+	data.custom_outfits = outfits
+	return true
+
+
+func delete_custom_outfit(outfit_name: String) -> bool:
+	var outfits := custom_outfits()
+	for i in outfits.size():
+		if str(outfits[i].name) == outfit_name:
+			outfits.remove_at(i)
+			data.custom_outfits = outfits
+			return true
+	return false
+
+
+static func _clean_weapon_skins(raw: Variant) -> Dictionary:
+	var out := {}
+	if not raw is Dictionary:
+		return out
+	for id in raw:
+		var skin := str(raw[id])
+		if not str(id).is_empty() and WEAPON_SKINS.has(skin) and skin != "default":
+			out[str(id)] = skin
+	return out
+
+
+## The chosen skin id for weapon `id` ("default" when none chosen).
+func weapon_skin(id: String) -> String:
+	var skins: Dictionary = data.get("weapon_skins", {}) \
+			if data.get("weapon_skins", {}) is Dictionary else {}
+	var skin := str(skins.get(id, "default"))
+	return skin if WEAPON_SKINS.has(skin) else "default"
+
+
+func set_weapon_skin(id: String, skin: String) -> bool:
+	if id.is_empty() or not WEAPON_SKINS.has(skin):
+		return false
+	var skins := _clean_weapon_skins(data.get("weapon_skins", {}))
+	if skin == "default":
+		skins.erase(id)
+	else:
+		skins[id] = skin
+	data.weapon_skins = skins
+	return true
+
+
+# --- Weekly missions (v7) ---
+## Progress is this ISO week's totals minus a baseline snapshot taken
+## when the week is first seen. The baseline lives in the save; the
+## missions screen claims through Profile.claim_weekly_mission, which
+## saves, so a baseline set while viewing is persisted on first claim
+## (or any other profile save) — closing the game before any save
+## restarts that week's baseline, never double-pays a claim.
+
+## ISO-8601 week key "YYYY-Www" for a YYYY-MM-DD date ("" if invalid).
+static func week_key(today: String) -> String:
+	var parts := today.split("-")
+	if parts.size() != 3:
+		return ""
+	var unix := Time.get_unix_time_from_datetime_string(today + "T12:00:00")
+	if unix <= 0:
+		return ""
+	var dict := Time.get_datetime_dict_from_unix_time(int(unix))
+	# Godot weekday: Sunday=0..Saturday=6. ISO: Monday=1..Sunday=7.
+	var iso_day := int(dict.weekday)
+	iso_day = 7 if iso_day == 0 else iso_day
+	# The Thursday of this week decides the ISO year and week number.
+	var thursday := int(unix) + (4 - iso_day) * 86400
+	var thu := Time.get_datetime_dict_from_unix_time(thursday)
+	var jan1 := Time.get_unix_time_from_datetime_string(
+			"%04d-01-01T12:00:00" % int(thu.year))
+	var week := int((thursday - int(jan1)) / (7 * 86400)) + 1
+	return "%04d-W%02d" % [int(thu.year), week]
+
+
+func _weekly_totals() -> Dictionary:
+	var s := stats()
+	return {"kills": total_kills(), "wins": int(s.get("wins", 0)),
+			"matches": int(s.get("matches", 0)),
+			"headshots": int(s.get("headshot_kills", 0))}
+
+
+## This week's mission progress: {week, kills, wins, matches, headshots,
+## claimed}. Rolls the baseline over when the week changes.
+func weekly_progress(today: String) -> Dictionary:
+	var week := week_key(today)
+	var totals := _weekly_totals()
+	var weekly: Dictionary = data.get("weekly", {}) \
+			if data.get("weekly", {}) is Dictionary else {}
+	if str(weekly.get("week", "")) != week or not weekly.get("base", null) is Dictionary:
+		weekly = {"week": week, "base": totals.duplicate(), "claimed": []}
+		data.weekly = weekly
+	var base: Dictionary = weekly.base
+	var out := {"week": week, "claimed": Array(weekly.get("claimed", [])).duplicate()}
+	for k in totals:
+		out[k] = maxi(int(totals[k]) - int(base.get(k, 0)), 0)
+	return out
+
+
+## Claims weekly mission `id` for `reward` Shadat, once per week.
+## Eligibility (progress >= target) is the caller's check.
+func claim_weekly_mission(id: String, reward: int, today: String) -> bool:
+	if id.is_empty() or reward <= 0:
+		return false
+	var progress := weekly_progress(today)
+	if Array(progress.claimed).has(id):
+		return false
+	var weekly: Dictionary = data.weekly
+	var claimed: Array = Array(weekly.get("claimed", []))
+	claimed.append(id)
+	weekly["claimed"] = claimed
+	data.weekly = weekly
+	add_coins(reward)
+	return true
