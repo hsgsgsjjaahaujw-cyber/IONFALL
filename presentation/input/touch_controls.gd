@@ -13,6 +13,8 @@ extends Control
 ## switches to it, tapping the ammo counter reloads (empty magazines reload
 ## on their own), and firing at an enemy within arm's reach melees. Icons
 ## only, each a picture of the action.
+## Reload has its own explicit button left of Fire (MX1: players asked for
+## a clear reload button, not just tapping the ammo counter).
 ## Layout editor (PLAN §3.11): each button's position and size can be
 ## overridden (settings input/touch_layout) and all share an opacity; in
 ## `editing` mode fingers (or the mouse) drag buttons instead of playing.
@@ -59,12 +61,14 @@ const DEFAULT_BUTTONS := [
 	{"id": "crouch", "label": "TOUCH_CROUCH", "pos": Vector2(0.29, 0.115), "radius": 0.055, "held": PlayerCommand.Held.CROUCH},
 	{"id": "scope", "label": "TOUCH_SCOPE", "pos": Vector2(0.48, 0.26), "radius": 0.065, "toggle": PlayerCommand.Held.AIM},
 	{"id": "grenade", "label": "TOUCH_GRENADE", "pos": Vector2(0.09, 0.36), "radius": 0.055, "press": PlayerCommand.Action.GRENADE},
+	{"id": "reload", "label": "TOUCH_RELOAD", "pos": Vector2(0.46, 0.12), "radius": 0.06, "press": PlayerCommand.Action.RELOAD},
 	{"id": "interact", "label": "TOUCH_INTERACT", "pos": Vector2(0.44, 0.49), "radius": 0.06, "press": PlayerCommand.Action.INTERACT,
 			"contextual": true},
 ]
 ## Saved layouts older than this are dropped for the new defaults (v1 used
-## fractions of the screen, v2 had Reload, Swap and Melee buttons).
-const LAYOUT_VERSION := 3
+## fractions of the screen, v2 had Reload, Swap and Melee buttons, v4
+## brings the explicit Reload button back).
+const LAYOUT_VERSION := 4
 ## Where the floating stick's resting hint sits: offset from the
 ## bottom-left corner, in screen heights.
 const STICK_HINT := Vector2(0.3, 0.3)
@@ -359,6 +363,16 @@ func _draw() -> void:
 ## masks tinted when drawn (art/ui/touch; sources in art/ASSETS.csv). `s` is
 ## about the icon's half-size.
 func _icon(id: String, c: Vector2, s: float, col: Color) -> void:
+	if id == "reload":
+		# Code-drawn magazine with a circular arrow: no image asset needed.
+		var mag := PackedVector2Array([c + Vector2(-0.32, -0.55) * s, c + Vector2(0.28, -0.55) * s,
+				c + Vector2(0.42, 0.55) * s, c + Vector2(-0.18, 0.55) * s])
+		draw_colored_polygon(mag, col)
+		draw_arc(c, s * 0.95, -2.4, 0.6, 24, col, s * 0.14)
+		var tip := c + Vector2(cos(0.6), sin(0.6)) * s * 0.95
+		draw_colored_polygon(PackedVector2Array([tip + Vector2(0.3, 0.05) * s,
+				tip + Vector2(-0.25, 0.3) * s, tip + Vector2(-0.05, -0.3) * s]), col)
+		return
 	var tex: Texture2D = ICONS.get(id)
 	if tex == null:
 		draw_circle(c, s * 0.3, col)

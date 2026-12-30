@@ -9,18 +9,18 @@ extends Node
 ## "HudPanel".
 
 # --- Palette ---
-const BG := Color("070b12")
-const PANEL := Color(0.04, 0.07, 0.11, 0.9)
-const PANEL_LIGHT := Color(0.08, 0.12, 0.18, 0.92)
-const LINE := Color(0.31, 0.89, 1.0, 0.22)
-const ACCENT := Color("4fe3ff")
-const ACCENT_DEEP := Color("1b8fb0")
+const BG := Color("0d0f08")
+const PANEL := Color(0.07, 0.08, 0.05, 0.92)
+const PANEL_LIGHT := Color(0.13, 0.14, 0.09, 0.94)
+const LINE := Color(0.91, 0.7, 0.24, 0.3)
+const ACCENT := Color("e8b33c")  ## MX1 gold
+const ACCENT_DEEP := Color("6b7a3a")  ## olive
 const WARN := Color("ff9a3c")
 const DANGER := Color("ff4d5e")
 const GOOD := Color("5cf2a0")
-const TEXT := Color("e6f1fa")
-const TEXT_DIM := Color("8aa0b4")
-const SHIELD := Color("4fe3ff")
+const TEXT := Color("f4eedd")
+const TEXT_DIM := Color("b3a888")
+const SHIELD := Color("4fe3ff")  ## shield stays ion-cyan, distinct from gold
 const HEALTH := Color("f2f6fa")
 
 const SKEW := 0.18  ## parallelogram slant of buttons and tabs

@@ -5,7 +5,7 @@ extends RefCounted
 ## split vs players / vs bots, XP and levels, and idempotent application of
 ## match results (each result id once; the last 200 ids are kept).
 
-const SCHEMA_VERSION := 1
+const SCHEMA_VERSION := 2
 const MAX_APPLIED_IDS := 200
 const TICK_RATE := 60  ## simulation ticks per second (sim/sim.gd), for time played
 
@@ -16,9 +16,22 @@ const XP_PER_10_SECONDS := 1
 const XP_WIN := 100
 const XP_COMPLETE := 30
 
+## Daily gift (MX1): Shadat (coins) for logging in, streak days 1-7.
+const DAILY_REWARDS := [50, 75, 100, 150, 200, 300, 500]
+const STARTER_COINS := 300  ## welcome gift so the outfit shop is reachable
+
 ## Migrations: version N -> N + 1. Add one function per schema change and a
 ## fixture in tests/fixtures/profile_vN.json (tests load every fixture).
-const MIGRATIONS := {}
+const MIGRATIONS := {1: _migrate_1_to_2}
+
+
+## v2 (MX1): coins (Shadat), daily-gift streak and owned/selected outfits.
+static func _migrate_1_to_2(d: Dictionary) -> Dictionary:
+	d["coins"] = STARTER_COINS
+	d["daily"] = {"last_day": "", "streak": 0}
+	d["outfits_owned"] = []
+	d["outfit"] = ""
+	return d
 
 var data: Dictionary = {}
 
@@ -32,6 +45,10 @@ static func fresh() -> ProfileData:
 		"stats": _empty_stats(),
 		"applied_results": [],
 		"unconfirmed_results": 0,
+		"coins": STARTER_COINS,
+		"daily": {"last_day": "", "streak": 0},
+		"outfits_owned": [],
+		"outfit": "",
 	}
 	return p
 
@@ -117,6 +134,12 @@ func _normalize() -> void:
 	data.xp = int(data.get("xp", 0))
 	data.unconfirmed_results = int(data.get("unconfirmed_results", 0))
 	data.applied_results = Array(data.get("applied_results", []))
+	data.coins = maxi(int(data.get("coins", 0)), 0)
+	var daily: Dictionary = data.get("daily", {})
+	data.daily = {"last_day": str(daily.get("last_day", "")),
+			"streak": clampi(int(daily.get("streak", 0)), 0, DAILY_REWARDS.size())}
+	data.outfits_owned = Array(data.get("outfits_owned", []))
+	data.outfit = str(data.get("outfit", ""))
 
 
 # --- Progress ---
@@ -196,3 +219,81 @@ func apply_results(results: Dictionary, player_id: int, completed: bool = true, 
 	while data.applied_results.size() > MAX_APPLIED_IDS:
 		data.applied_results.pop_front()
 	return gained
+
+
+# --- Coins (Shadat), daily gift, outfits (MX1) ---
+
+func coins() -> int:
+	return int(data.get("coins", 0))
+
+
+func add_coins(amount: int) -> void:
+	data.coins = maxi(coins() + amount, 0)
+
+
+## Spends `amount` if affordable. Returns whether it went through.
+func spend_coins(amount: int) -> bool:
+	if amount < 0 or coins() < amount:
+		return false
+	data.coins = coins() - amount
+	return true
+
+
+## The streak day a claim on `today` (YYYY-MM-DD) would pay, 1-7, or 0 if
+## today was already claimed.
+func daily_claim_day(today: String) -> int:
+	var daily: Dictionary = data.get("daily", {})
+	if str(daily.get("last_day", "")) == today:
+		return 0
+	var streak := int(daily.get("streak", 0))
+	if _is_yesterday(str(daily.get("last_day", "")), today) and streak >= 1:
+		return mini(streak + 1, DAILY_REWARDS.size())
+	return 1
+
+
+## Claims today's gift. Returns the coins paid (0 = already claimed today).
+func claim_daily(today: String) -> int:
+	var day := daily_claim_day(today)
+	if day == 0:
+		return 0
+	data.daily = {"last_day": today, "streak": day}
+	var amount: int = DAILY_REWARDS[day - 1]
+	add_coins(amount)
+	return amount
+
+
+static func _is_yesterday(day: String, today: String) -> bool:
+	if day.is_empty() or today.is_empty():
+		return false
+	var a := Time.get_unix_time_from_datetime_string(day + "T00:00:00")
+	var b := Time.get_unix_time_from_datetime_string(today + "T00:00:00")
+	return b - a >= 86400 - 3600 and b - a <= 86400 + 3600
+
+
+func owns_outfit(id: String) -> bool:
+	return id.is_empty() or Array(data.get("outfits_owned", [])).has(id)
+
+
+## Buys an outfit for `price` coins (free outfits just register). Returns
+## whether the player owns it afterwards.
+func buy_outfit(id: String, price: int) -> bool:
+	if owns_outfit(id):
+		return true
+	if not spend_coins(price):
+		return false
+	var owned: Array = data.outfits_owned
+	owned.append(id)
+	data.outfits_owned = owned
+	return true
+
+
+func selected_outfit() -> String:
+	return str(data.get("outfit", ""))
+
+
+## Selects an owned outfit ("" = none). Returns whether it took.
+func select_outfit(id: String) -> bool:
+	if not owns_outfit(id):
+		return false
+	data.outfit = id
+	return true

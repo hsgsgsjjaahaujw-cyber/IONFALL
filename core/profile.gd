@@ -58,6 +58,24 @@ func apply_results(results: Dictionary, player_id: int, completed: bool = true, 
 	return gained
 
 
+## Claims today's daily gift (system date). Returns coins paid, 0 if done.
+func claim_daily() -> int:
+	var paid := data.claim_daily(Time.get_date_string_from_system())
+	if paid > 0:
+		save()
+	return paid
+
+
+## Buys (if needed) and selects an outfit, saving on success.
+func buy_and_select_outfit(id: String, price: int) -> bool:
+	if read_only:
+		return false
+	if not data.buy_outfit(id, price) or not data.select_outfit(id):
+		return false
+	save()
+	return true
+
+
 func _keep_corrupt() -> void:
 	var stamp := Time.get_datetime_string_from_system().replace(":", "-")
 	for suffix in ["", ".bak"]:

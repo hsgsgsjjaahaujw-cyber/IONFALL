@@ -8,6 +8,7 @@ extends HBoxContainer
 ## pad) cycle the character unless the callsign field has focus.
 
 const SWATCH_SIZE := Vector2(64, 44)
+const SWATCH_COLORS := 12  ## palette indices past this are outfit suits (Outfits)
 
 var _character: int = 0
 var _color: int = 0
@@ -75,7 +76,7 @@ func _init() -> void:
 	swatches.add_theme_constant_override("h_separation", 8)
 	swatches.add_theme_constant_override("v_separation", 8)
 	side.add_child(swatches)
-	for i in PlayerVisual.PALETTE.size():
+	for i in SWATCH_COLORS:
 		var b := Button.new()
 		b.custom_minimum_size = SWATCH_SIZE
 		b.text = "CUSTOMIZE_AUTO" if i == 0 else ""

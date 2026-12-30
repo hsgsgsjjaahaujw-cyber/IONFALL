@@ -34,6 +34,8 @@ var _view_yaw: float = 0.0
 var _slots: PackedStringArray = []
 var _slot: int = 0
 var _weapon_name: String = ""
+var _weapon_id: StringName = &""
+var _slot_ids := PackedStringArray()
 var _mag: int = 0
 var _mag_size: int = 1
 var _reserve: int = 0  ## -1: infinite
@@ -178,9 +180,10 @@ func set_objective(text: String, color: Color = UiStyle.TEXT) -> void:
 	_objective_color = color
 
 
-func set_slots(names: PackedStringArray, current: int) -> void:
+func set_slots(names: PackedStringArray, current: int, ids: PackedStringArray = PackedStringArray()) -> void:
 	_slots = names
 	_slot = current
+	_slot_ids = ids
 
 
 ## Touch: what a tap at `pos` on the weapon panel does: "slot:N" (switch),
@@ -224,7 +227,8 @@ func update_state(s: PlayerSimState, weapon: WeaponData, score: int, ticks_to_re
 	_alive = s.alive
 	_protected = s.spawn_protection_ticks > 0
 	var w := s.weapon_slot
-	_weapon_name = tr(weapon.display_name).to_upper()
+	_weapon_id = weapon.id
+	_weapon_name = WeaponIcons.display_name(weapon.id).to_upper()
 	_mag = s.mag[w]
 	_mag_size = maxi(weapon.mag_size, 1)
 	_reserve = -1 if weapon.infinite_reserve else s.reserve[w]
@@ -466,7 +470,7 @@ func _draw_weapon() -> void:
 	var right := size.x - 40.0 * s
 	var base := size.y - 40.0 * s if not _touch else 150.0 * s
 	# Slots row
-	var chip_w := 84.0 * s
+	var chip_w := 116.0 * s
 	var chip_h := 24.0 * s
 	var x := right - _slots.size() * (chip_w + 6 * s) + 6 * s
 	var top := base - 132.0 * s
@@ -477,15 +481,28 @@ func _draw_weapon() -> void:
 		_slot_rects.append(r)
 		var active := i == _slot
 		_skew_rect(r, Color(UiStyle.ACCENT, 0.85) if active else Color(0.02, 0.04, 0.07, 0.55))
-		_text(r.position + Vector2(10 * s, 18 * s), "%d  %s" % [i + 1, _slots[i]], 15,
+		if i < _slot_ids.size():
+			WeaponIcons.draw(self, StringName(_slot_ids[i]),
+					Rect2(r.position + Vector2(6 * s, 3 * s), Vector2(36 * s, 18 * s)),
+					UiStyle.BG if active else UiStyle.TEXT_DIM)
+		_text(r.position + Vector2(46 * s, 18 * s), "%d  %s" % [i + 1, _slots[i]], 15,
 				UiStyle.BG if active else UiStyle.TEXT_DIM)
 		x += chip_w + 6 * s
-	_text(Vector2(right, base - 88 * s), _weapon_name, 20, UiStyle.TEXT_DIM, HORIZONTAL_ALIGNMENT_RIGHT)
+	_text(Vector2(right, base - 88 * s), _weapon_name, 20, UiStyle.TEXT, HORIZONTAL_ALIGNMENT_RIGHT)
+	var name_w := UiStyle.font_body.get_string_size(_weapon_name, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			roundi(20 * s)).x
+	WeaponIcons.draw(self, _weapon_id,
+			Rect2(Vector2(right - name_w - 76 * s, base - 106 * s), Vector2(64 * s, 32 * s)),
+			UiStyle.ACCENT)
 	_text(Vector2(right - 230 * s, base - 88 * s), tr("HUD_GRENADES") % _grenades, 18,
 			UiStyle.TEXT if _grenades > 0 else Color(UiStyle.TEXT_DIM, 0.5))
 	if _reload > 0.0:
-		_text(Vector2(right, base - 30 * s), tr("HUD_RELOADING").to_upper(), 34, UiStyle.ACCENT,
+		_text(Vector2(right, base - 34 * s), tr("HUD_RELOADING").to_upper(), 34, UiStyle.ACCENT,
 				HORIZONTAL_ALIGNMENT_RIGHT, UiStyle.font_display_bold)
+		# Reload progress bar under the counter.
+		var bar := Rect2(Vector2(right - 220 * s, base - 24 * s), Vector2(220 * s, 8 * s))
+		draw_rect(bar, Color(1, 1, 1, 0.15))
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * _reload, bar.size.y)), UiStyle.ACCENT)
 	else:
 		# Rajdhani has no ∞: the body font draws it.
 		var reserve := " / ∞" if _reserve < 0 else " / %d" % _reserve

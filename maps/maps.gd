@@ -4,10 +4,19 @@ extends RefCounted
 ## the dedicated server loads) and a presentation scene (meshes, lights,
 ## baked lightmap; clients only), PLAN §3.1.
 
-const DEFAULT := "station"
+const DEFAULT := "city"
 ## Maps offered in the menu, in order.
-const PLAYABLE := ["station", "spire", "foundry"]
+const PLAYABLE := ["city", "station", "spire", "foundry"]
 const LIST := {
+	"city": {
+		"name": "MAP_CITY",
+		"blurb": "MAP_CITY_BLURB",
+		# TODO(MX1): dedicated thumbnail; reuses Foundry's for now.
+		"thumb": "res://ui/maps/foundry.png",
+		"gameplay": "res://maps/city/gameplay.tscn",
+		"presentation": "res://maps/city/presentation.tscn",
+		"exposure": 1.0,
+	},
 	"station": {
 		"name": "MAP_STATION",
 		"blurb": "MAP_STATION_BLURB",

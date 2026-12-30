@@ -1,8 +1,9 @@
 class_name PickupVisuals
 extends Node3D
 ## Pickups on the floor (PLAN §2.3): each weapon item turns and bobs over a
-## glowing ring (orange for power weapons, cyan otherwise, green for
-## grenades); an empty spot shows its respawn countdown. Presentation only:
+## military weapon crate and a glowing ring (orange for power weapons, cyan
+## otherwise, green for grenades); an empty spot shows its respawn
+## countdown. Presentation only:
 ## fed from SimWorld.items (host) or snapshot item dictionaries (client).
 
 const POWER_COLOR := Color(1.0, 0.6, 0.25)
@@ -97,6 +98,42 @@ func _make(weapon: int) -> Node3D:
 	pivot.add_child(model)
 	model.position = -_center(model)
 	var color := GRENADE_COLOR if data == null else (POWER_COLOR if data.is_power_weapon else WEAPON_COLOR)
+	# Weapon crate the item floats over: army-green box, darker lid stripe
+	# and a glowing edge in the pickup colour.
+	var crate := MeshInstance3D.new()
+	var crate_mesh := BoxMesh.new()
+	crate_mesh.size = Vector3(0.95, 0.42, 0.6)
+	crate.mesh = crate_mesh
+	var crate_mat := StandardMaterial3D.new()
+	crate_mat.albedo_color = Color(0.3, 0.34, 0.2)
+	crate_mat.roughness = 0.9
+	crate.material_override = crate_mat
+	crate.position.y = 0.21
+	root.add_child(crate)
+	var lid := MeshInstance3D.new()
+	var lid_mesh := BoxMesh.new()
+	lid_mesh.size = Vector3(1.0, 0.08, 0.65)
+	lid.mesh = lid_mesh
+	var lid_mat := StandardMaterial3D.new()
+	lid_mat.albedo_color = Color(0.2, 0.23, 0.14)
+	lid_mat.roughness = 0.9
+	lid.material_override = lid_mat
+	lid.position.y = 0.46
+	root.add_child(lid)
+	var stripe := MeshInstance3D.new()
+	var stripe_mesh := BoxMesh.new()
+	stripe_mesh.size = Vector3(0.97, 0.07, 0.62)
+	stripe.mesh = stripe_mesh
+	var stripe_mat := StandardMaterial3D.new()
+	stripe_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	stripe_mat.albedo_color = color
+	stripe_mat.emission_enabled = true
+	stripe_mat.emission = color
+	stripe_mat.emission_energy_multiplier = 1.6
+	stripe.material_override = stripe_mat
+	stripe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	stripe.position.y = 0.34
+	root.add_child(stripe)
 	var ring := MeshInstance3D.new()
 	var torus := TorusMesh.new()
 	torus.inner_radius = 0.42

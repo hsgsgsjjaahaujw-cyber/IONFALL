@@ -57,6 +57,8 @@ var _online_games: Array = []
 var _online_error: String = ""
 var _listing: bool = false
 var _profile_panel := ProfilePanel.new()
+var _shop_panel := ShopPanel.new()
+var _coins_button: Button
 var _settings := SettingsMenu.new()
 var _quit_panel: Control  ## "Quit IONFALL?", from Back on the home page
 var _update_notice: UpdateNotice
@@ -83,6 +85,7 @@ func _ready() -> void:
 	_build_join()
 	move_child(_version_label, -1)
 	add_child(_profile_panel)
+	add_child(_shop_panel)
 	add_child(_settings)
 	_quit_panel = _make_quit_panel()
 	add_child(_quit_panel)
@@ -94,6 +97,9 @@ func _ready() -> void:
 	update_dialog.closed.connect(func() -> void: (_first[Page.HOME] as Control).grab_focus())
 	_settings.closed.connect(func() -> void: (_first[Page.HOME] as Control).grab_focus())
 	_profile_panel.closed.connect(func() -> void:
+		_update_player_card()
+		(_first[Page.HOME] as Control).grab_focus())
+	_shop_panel.closed.connect(func() -> void:
 		_update_player_card()
 		(_first[Page.HOME] as Control).grab_focus())
 	if not MatchConfig.last_error.is_empty():
@@ -154,6 +160,13 @@ func _build_home() -> void:
 	top.alignment = BoxContainer.ALIGNMENT_END
 	column.add_child(top)
 	top.add_child(_player_card())
+	_coins_button = UiStyle.menu_button("", &"GhostButton")
+	_coins_button.custom_minimum_size = Vector2(210, 76)
+	_coins_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_coins_button.set_meta("ui_key", "SHOP_TITLE")
+	_coins_button.tooltip_text = "SHOP_TITLE"
+	_coins_button.pressed.connect(_shop_panel.open)
+	top.add_child(_coins_button)
 	var settings := MenuKit.icon_button("gear", "", _settings.open)
 	settings.set_meta("ui_key", "MENU_SETTINGS")
 	settings.tooltip_text = "MENU_SETTINGS"
@@ -552,6 +565,10 @@ func _update_player_card() -> void:
 	_xp_bar.max_value = lv.needed
 	_xp_bar.value = lv.into
 	_xp_label.text = tr("MENU_XP_PROGRESS") % [lv.level, lv.into, lv.needed]
+	if _coins_button != null:
+		var claim_day := Profile.data.daily_claim_day(Time.get_date_string_from_system())
+		_coins_button.text = tr("MENU_COINS_GIFT") % Profile.data.coins() if claim_day > 0 \
+				else tr("MENU_COINS") % Profile.data.coins()
 
 
 ## The profile name, or a dev `--name` for this session.

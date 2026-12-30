@@ -17,6 +17,7 @@ var _name: Label
 var _badge: Label
 var _xp_bar: ProgressBar
 var _xp_label: Label
+var _wallet: Label
 var _grid: GridContainer
 var _notes: Label
 var _back: Button
@@ -76,6 +77,9 @@ func _init() -> void:
 	info.add_child(_xp_bar)
 	_xp_label = UiStyle.label("", &"DimLabel")
 	info.add_child(_xp_label)
+	_wallet = UiStyle.label("", &"DimLabel")
+	_wallet.add_theme_color_override("font_color", UiStyle.ACCENT)
+	info.add_child(_wallet)
 
 	_grid = GridContainer.new()
 	_grid.columns = 3
@@ -120,12 +124,20 @@ func open(player_name: String, tab: Tab = Tab.CUSTOMIZE) -> void:
 	_xp_bar.max_value = lv.needed
 	_xp_bar.value = lv.into
 	_xp_label.text = tr("MENU_XP_PROGRESS") % [lv.level, lv.into, lv.needed]
+	var outfit := Outfits.selected()
+	_wallet.text = tr("PROFILE_WALLET") % [d.coins(),
+			tr(outfit.name) if not outfit.is_empty() else tr("PROFILE_NO_OUTFIT")]
 	for c in _grid.get_children():
 		c.queue_free()
 	var kda := func(side: Dictionary) -> String:
 		return "%d / %d / %d" % [side.kills, side.deaths, side.assists]
 	var kd := func(side: Dictionary) -> String:
 		return "K/D %.2f" % (float(side.kills) / maxf(side.deaths, 1))
+	_grid.add_child(_tile(str(s.matches), "PROFILE_TILE_MATCHES"))
+	_grid.add_child(_tile(str(s.wins), "PROFILE_TILE_WINS_TOTAL",
+			"%d%%" % roundi(100.0 * s.wins / maxf(s.matches, 1))))
+	_grid.add_child(_tile(str(s.vs_players.kills + s.vs_bots.kills), "PROFILE_TILE_KILLS"))
+	_grid.add_child(_tile(str(s.vs_players.deaths + s.vs_bots.deaths + s.suicides), "PROFILE_TILE_DEATHS"))
 	_grid.add_child(_tile(kda.call(s.vs_players), "PROFILE_TILE_VS_PLAYERS", kd.call(s.vs_players)))
 	_grid.add_child(_tile(kda.call(s.vs_bots), "PROFILE_TILE_VS_BOTS", kd.call(s.vs_bots)))
 	_grid.add_child(_tile("%d / %d" % [s.wins, s.matches], "PROFILE_TILE_WINS",

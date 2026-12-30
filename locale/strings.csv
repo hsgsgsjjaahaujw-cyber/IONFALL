@@ -166,7 +166,7 @@ MAP_SPIRE,Halcyon Spire,برج هالسيون
 MAP_FOUNDRY,Vesper Foundry,مسبك فيسبر
 MENU_MAP,Map: %s  ›,الخريطة: %s  ›
 MAP_TEST_ARENA,Test Arena,ساحة الاختبار
-MENU_TAGLINE,Arena combat · LAN & online · Cross-play,قتال ساحات · شبكة محلية وإنترنت · لعب مشترك
+MENU_TAGLINE,War City · military arenas · LAN & online,مدينة الحرب · ساحات عسكرية · شبكة محلية وإنترنت
 MENU_TAGLINE_WEB,Arena combat · Practice against bots · Join LAN games · Get the desktop or Android app to host and play online,قتال ساحات · تدريب ضد البوتات · انضم لألعاب الشبكة المحلية · حمّل تطبيق الحاسوب أو أندرويد للاستضافة واللعب عبر الإنترنت
 MENU_XP_PROGRESS,Level %d · %d / %d XP,المستوى %d · %d / %d XP
 HUD_RESPAWN_LABEL,Respawning in,العودة بعد
@@ -382,3 +382,49 @@ TIP_POWER,The Rail Sniper and Arc Launcher are power weapons: find them on the m
 TIP_GRENADE,A frag grenade flushes enemies out of cover.,قنبلة الشظايا تُخرج الأعداء من مخابئهم.
 TIP_CTF,"In Capture the Flag, three captures win.",في أسر العلم، ثلاثة أسر تحسم الفوز.
 TIP_BOTS,Bots fill empty places. Pick their number and difficulty next to the map.,تملأ البوتات الأماكن الفارغة. اختر عددها وصعوبتها بجانب الخريطة.
+MAP_CITY,War City,مدينة الحرب
+MAP_CITY_BLURB,Streets · rooftops · watch towers,شوارع · أسطح · أبراج مراقبة
+MENU_COINS,Shadat: %d,الشدات: %d
+MENU_COINS_GIFT,Gift ready · Shadat: %d,هدية جاهزة · الشدات: %d
+SHOP_TITLE,Shop & Gifts,المتجر والهدايا
+SHOP_COINS,Shadat: %d,الشدات: %d
+SHOP_DAILY_TITLE,Daily gift,الهدية اليومية
+SHOP_DAILY_SUB,Come back every day: the gift grows for 7 days,ارجع كل يوم: الهدية تكبر لمدة 7 أيام
+SHOP_DAY,Day %d,اليوم %d
+SHOP_CLAIM,Claim %d Shadat,استلم %d شدة
+SHOP_CLAIMED,You got %d Shadat!,حصلت على %d شدة!
+SHOP_CLAIMED_ALREADY,Claimed today — come back tomorrow,استلمتها اليوم — ارجع بكرة
+SHOP_OUTFITS_TITLE,Outfits,البدلات
+SHOP_FREE,Free — wear it,مجانية — البسها
+SHOP_BUY,Buy · %d Shadat,شراء · %d شدة
+SHOP_WEAR,Wear,البسها
+SHOP_WEARING,Wearing now,لابسها الآن
+SHOP_WORE,You are wearing: %s,أنت لابس: %s
+SHOP_NOT_ENOUGH,Not enough Shadat yet,شداتك ما تكفي بعد
+OUTFIT_DESERT,Desert Storm,عاصفة الصحراء
+OUTFIT_OLIVE,Olive Commando,كوماندوز زيتوني
+OUTFIT_NIGHT,Night Ops,عمليات ليلية
+OUTFIT_URBAN,Urban Camo,تمويه مدني
+OUTFIT_GOLD,Golden Falcon,الصقر الذهبي
+OUTFIT_CRIMSON,Crimson Guard,الحرس القرمزي
+UNLOCK_COLOR_12,Desert Storm outfit,بدلة عاصفة الصحراء
+UNLOCK_COLOR_13,Olive Commando outfit,بدلة كوماندوز زيتوني
+UNLOCK_COLOR_14,Night Ops outfit,بدلة عمليات ليلية
+UNLOCK_COLOR_15,Urban Camo outfit,بدلة تمويه مدني
+UNLOCK_COLOR_16,Golden Falcon outfit,بدلة الصقر الذهبي
+UNLOCK_COLOR_17,Crimson Guard outfit,بدلة الحرس القرمزي
+PROFILE_WALLET,Shadat: %d · Outfit: %s,الشدات: %d · البدلة: %s
+PROFILE_NO_OUTFIT,None,بدون بدلة
+PROFILE_TILE_MATCHES,Matches,المباريات
+PROFILE_TILE_WINS_TOTAL,Wins,مرات الفوز
+PROFILE_TILE_KILLS,Total kills,مجموع القتلات
+PROFILE_TILE_DEATHS,Total deaths,مجموع الموتات
+WEAPON_PULSE_RIFLE,Pulse Rifle,بندقية النبض
+WEAPON_BURST_RIFLE,Burst Rifle,بندقية الرشق
+WEAPON_FLUX_SMG,Flux SMG,رشاش فلوكس
+WEAPON_SCATTER_GUN,Scatter Gun,بندقية الشظايا
+WEAPON_RAIL_SNIPER,Rail Sniper,قناص الريل
+WEAPON_ARC_LAUNCHER,Arc Launcher,قاذف القوس
+WEAPON_MAG_PISTOL,Mag Pistol,مسدس ماغ
+WEAPON_FRAG_GRENADE,Frag Grenade,قنبلة شظايا
+WEAPON_MELEE,Melee,سلاح قريب

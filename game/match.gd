@@ -665,10 +665,12 @@ func _render_spectator(delta: float) -> void:
 		spot_ticks.append(world.spot_ticks_left(i))
 	pickups.sync(world.items, spot_ticks)
 	var names := PackedStringArray()
+	var ids := PackedStringArray()
 	for i in s.weapons.size():
 		var w := s.weapon(i)
 		names.append(KillFeed.weapon_tag(w.id) if KillFeed.WEAPON_TAGS.has(w.id) else tr(w.display_name))
-	hud.set_slots(names, s.weapon_slot)
+		ids.append(String(w.id))
+	hud.set_slots(names, s.weapon_slot, ids)
 	hud.update_state(s, p.current_weapon(), world.scores.get(p.net_id, 0), s.respawn_tick - world.tick)
 	_info.text = tr("SPECTATE_WATCHING") % _display_name(p.net_id) + "\n" + tr(
 			"SPECTATE_HINT_TOUCH" if DisplayServer.is_touchscreen_available() else "SPECTATE_HINT")
@@ -714,7 +716,7 @@ func _render_client_spectator(delta: float) -> void:
 	effects.sync_projectiles(rockets, 1.0)
 	pickups.sync(client.items, client.spot_ticks)
 	hud.set_slots(PackedStringArray([KillFeed.weapon_tag(weapon.id) if KillFeed.WEAPON_TAGS.has(weapon.id) \
-			else tr(weapon.display_name)]), 0)
+			else tr(weapon.display_name)]), 0, PackedStringArray([String(weapon.id)]))
 	# The respawn timer isn't sent: count from when the death was seen.
 	var now := client.clock.server_time()
 	var respawn := 0
@@ -1045,10 +1047,12 @@ func _update_match_ui(delta: float) -> void:
 	var me := _local_player()
 	if me != null:
 		var names := PackedStringArray()
+		var ids := PackedStringArray()
 		for i in me.state.weapons.size():
 			var w := me.state.weapon(i)
 			names.append(KillFeed.weapon_tag(w.id) if KillFeed.WEAPON_TAGS.has(w.id) else tr(w.display_name))
-		hud.set_slots(names, me.state.weapon_slot)
+			ids.append(String(w.id))
+		hud.set_slots(names, me.state.weapon_slot, ids)
 		_local_sounds(me.state)
 	# Death cam: 3 s looking at the killer from where we died.
 	var dead := me != null and not me.state.alive
