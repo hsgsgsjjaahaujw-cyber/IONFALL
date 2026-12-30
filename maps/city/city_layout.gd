@@ -90,7 +90,7 @@ static func _quadrant(out: Array, sx: float, sz: float) -> void:
 			Vector3(1.2, 1.2, 1.2), Vector3.ZERO])
 	# Roof ramp: foot on the street south/north of the block, top at its face.
 	out.append([Kind.RAMP, Vector3(bx, 1.776, (8.5 - RAMP_SHIFT) * sz), Vector3(3, 0.5, 8.944),
-			Vector3(SLOPE * sz, 0, 0)])
+			Vector3(-SLOPE * sz, 0, 0)])
 	# Windows and a door on the avenue-facing facade (visual only).
 	for w in [-2.2, 0.0, 2.2]:
 		out.append([Kind.WINDOW, Vector3(bx + w, 2.6, bz - 3.53 * sz), Vector3(1.1, 1.2, 0.06), Vector3.ZERO])
@@ -124,7 +124,7 @@ static func _quadrant(out: Array, sx: float, sz: float) -> void:
 			Vector3(1.2, 1.2, 1.2), Vector3.ZERO])
 	# Ramp foot at z = 0.2*sz in the avenue, top edge at the deck (z 7.7*sz).
 	out.append([Kind.RAMP, Vector3(tx, 1.776, (3.95 - RAMP_SHIFT) * sz), Vector3(2.6, 0.5, 8.944),
-			Vector3(SLOPE * sz, 0, 0)])
+			Vector3(-SLOPE * sz, 0, 0)])
 	# Plaza-corner trench (L of sandbags) and street crates.
 	out.append([Kind.SANDBAG, Vector3(6.5 * sx, 0.55, 6.5 * sz), Vector3(3.6, 1.1, 0.8), Vector3.ZERO])
 	out.append([Kind.SANDBAG, Vector3(6.5 * sx, 0.55, 8.6 * sz), Vector3(0.8, 1.1, 3.4), Vector3.ZERO])

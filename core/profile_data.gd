@@ -20,9 +20,10 @@ const XP_COMPLETE := 30
 const DAILY_REWARDS := [50, 75, 100, 150, 200, 300, 500]
 const STARTER_COINS := 300  ## welcome gift so the outfit shop is reachable
 
-## Migrations: version N -> N + 1. Add one function per schema change and a
-## fixture in tests/fixtures/profile_vN.json (tests load every fixture).
-const MIGRATIONS := {1: _migrate_1_to_2}
+## Migrations: version N -> N + 1, dispatched in migrate() (a const table of
+## function references is not a constant expression and breaks the script).
+## Add one function per schema change and a fixture in
+## tests/fixtures/profile_vN.json (tests load every fixture).
 
 
 ## v2 (MX1): coins (Shadat), daily-gift streak and owned/selected outfits.
@@ -106,9 +107,11 @@ static func _parse(text: String) -> Variant:
 static func migrate(d: Dictionary) -> Dictionary:
 	var version := int(d.version)
 	while version < SCHEMA_VERSION:
-		if not MIGRATIONS.has(version):
-			return {}
-		d = MIGRATIONS[version].call(d)
+		match version:
+			1:
+				d = _migrate_1_to_2(d)
+			_:
+				return {}
 		version += 1
 		d.version = version
 	return d

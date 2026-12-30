@@ -61,7 +61,7 @@ const DEFAULT_BUTTONS := [
 	{"id": "crouch", "label": "TOUCH_CROUCH", "pos": Vector2(0.29, 0.115), "radius": 0.055, "held": PlayerCommand.Held.CROUCH},
 	{"id": "scope", "label": "TOUCH_SCOPE", "pos": Vector2(0.48, 0.26), "radius": 0.065, "toggle": PlayerCommand.Held.AIM},
 	{"id": "grenade", "label": "TOUCH_GRENADE", "pos": Vector2(0.09, 0.36), "radius": 0.055, "press": PlayerCommand.Action.GRENADE},
-	{"id": "reload", "label": "TOUCH_RELOAD", "pos": Vector2(0.46, 0.12), "radius": 0.06, "press": PlayerCommand.Action.RELOAD},
+	{"id": "reload", "label": "TOUCH_RELOAD", "pos": Vector2(0.5, 0.115), "radius": 0.06, "press": PlayerCommand.Action.RELOAD},
 	{"id": "interact", "label": "TOUCH_INTERACT", "pos": Vector2(0.44, 0.49), "radius": 0.06, "press": PlayerCommand.Action.INTERACT,
 			"contextual": true},
 ]
