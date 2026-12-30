@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sim/weapon_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"storm_pistol"
+display_name = "P90"
+fire_mode = 0
+is_power_weapon = false
+ticks_between_shots = 3
+burst_count = 1
+burst_spacing_ticks = 0
+reload_ticks = 110
+raise_ticks = 16
+damage = 16.0
+headshot_multiplier = 1.5
+precision = false
+full_damage_range = 10.0
+min_damage_range = 26.0
+min_damage_fraction = 0.4
+spread_degrees = 1.6
+mag_size = 50
+reserve = 250
+scope_zoom = 1.2
+scope_spread = 0.6
+scope_move_speed = 0.85
+recoil_kick_degrees = 0.18
+recoil_side_degrees = 0.3
+recoil_max_degrees = 4.5
+recoil_recovery_delay_ticks = 5
+recoil_recovery_degrees_per_second = 18.0
+recoil_scoped = 0.8

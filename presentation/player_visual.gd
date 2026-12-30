@@ -12,14 +12,16 @@ static var style: String = "sentinel"
 const PALETTE := [Color(0, 0, 0, 0), Color(0.31, 0.89, 1.0), Color(1.0, 0.55, 0.2), Color(0.36, 0.95, 0.5),
 		Color(0.62, 0.45, 1.0), Color(1.0, 0.3, 0.35), Color(1.0, 0.85, 0.25), Color(1.0, 0.45, 0.8),
 		Color(0.92, 0.95, 1.0), Color(0.2, 0.95, 0.8), Color(0.55, 0.6, 0.7), Color(1.0, 0.36, 0.1),
-		# MX1 outfit suits (Outfits.CATALOG, indices 12-24): desert, olive,
+		# MX1 outfit suits (Outfits.CATALOG, indices 12-27): desert, olive,
 		# night, urban, gold, crimson, royal violet, royal gold, scarlet,
-		# shadow assassin, fire warrior, future runner, golden knight.
+		# shadow assassin, fire warrior, future runner, golden knight,
+		# crow shadow, violet silver, MX1 falcon.
 		Color(0.76, 0.66, 0.45), Color(0.38, 0.44, 0.26), Color(0.13, 0.15, 0.2),
 		Color(0.45, 0.48, 0.52), Color(0.85, 0.66, 0.25), Color(0.55, 0.14, 0.16),
 		Color(0.5, 0.22, 1.0), Color(1.0, 0.78, 0.15), Color(0.9, 0.12, 0.18),
 		Color(0.07, 0.05, 0.12), Color(0.95, 0.32, 0.05), Color(0.05, 0.85, 0.9),
-		Color(0.98, 0.72, 0.12)]
+		Color(0.98, 0.72, 0.12), Color(0.04, 0.04, 0.07), Color(0.42, 0.18, 0.85),
+		Color(0.08, 0.07, 0.12)]
 const AUTO_COLORS := [Color(0.55, 0.45, 1.0), Color(0.3, 0.85, 0.5), Color(0.95, 0.4, 0.6), Color(0.9, 0.85, 0.3)]
 ## Bots each wear their own suit colour (by id), never one shared skin:
 ## violet, teal, scarlet, gold, olive, sky, magenta, desert.

@@ -9,7 +9,8 @@ signal closed
 enum Kind { WEAPONS, INVENTORY, PASS, MISSIONS }
 
 const WEAPON_FILES := ["pulse_rifle", "burst_rifle", "flux_smg", "scatter_gun",
-		"rail_sniper", "arc_launcher", "lmg", "mag_pistol", "frag_grenade", "melee"]
+		"rail_sniper", "arc_launcher", "lmg", "mag_pistol", "frag_grenade", "melee",
+		"void_rifle", "storm_pistol"]
 const PASS_LEVELS := 20
 
 var kind: int = Kind.WEAPONS

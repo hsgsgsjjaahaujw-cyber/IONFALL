@@ -10,6 +10,8 @@ const POWER_COLOR := Color(1.0, 0.6, 0.25)
 const WEAPON_COLOR := Color(0.35, 0.9, 1.0)
 const GRENADE_COLOR := Color(0.45, 1.0, 0.55)
 const LMG_COLOR := Color(1.0, 0.8, 0.25)  ## the M249 crate glows gold
+const VOID_COLOR := Color(0.65, 0.3, 1.0)  ## the NX-Ω crate glows violet
+const STORM_COLOR := Color(1.0, 0.35, 0.75)  ## the P90 crate glows hot pink
 
 var spots: Array = []  ## the map's pickup spots (SimWorld.pickup_spots)
 var _items: Dictionary = {}  ## item id -> Node3D
@@ -65,6 +67,10 @@ func sync(items: Array, spot_ticks: PackedInt32Array) -> void:
 static func color_of(id: StringName) -> Color:
 	if id == &"lmg":
 		return LMG_COLOR
+	if id == &"void_rifle":
+		return VOID_COLOR
+	if id == &"storm_pistol":
+		return STORM_COLOR
 	var data := Weapons.by_id(id) if id != &"grenade" else null
 	return GRENADE_COLOR if data == null else (POWER_COLOR if data.is_power_weapon else WEAPON_COLOR)
 

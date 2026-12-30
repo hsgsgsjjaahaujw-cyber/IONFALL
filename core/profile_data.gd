@@ -5,7 +5,7 @@ extends RefCounted
 ## split vs players / vs bots, XP and levels, and idempotent application of
 ## match results (each result id once; the last 200 ids are kept).
 
-const SCHEMA_VERSION := 5
+const SCHEMA_VERSION := 6
 const MAX_APPLIED_IDS := 200
 const TICK_RATE := 60  ## simulation ticks per second (sim/sim.gd), for time played
 
@@ -78,6 +78,20 @@ static func _migrate_3_to_4(d: Dictionary) -> Dictionary:
 	d["primary_weapon"] = ""
 	return d
 
+
+## v6 (MX1): completed-match losses and win streaks in stats. Past losses
+## are derivable (every completed match was a win or a loss), but the order
+## of past results is gone, so both streaks start at 0. Values already in
+## the save (hand-edited or partially migrated) are kept, clamped sane.
+static func _migrate_5_to_6(d: Dictionary) -> Dictionary:
+	var stats: Dictionary = d.get("stats", {}) if d.get("stats", {}) is Dictionary else {}
+	var derived_losses := maxi(int(stats.get("matches", 0)) - int(stats.get("wins", 0)), 0)
+	stats["losses"] = maxi(int(stats.get("losses", derived_losses)), 0)
+	stats["win_streak"] = maxi(int(stats.get("win_streak", 0)), 0)
+	stats["best_win_streak"] = maxi(int(stats.get("best_win_streak", 0)), int(stats["win_streak"]))
+	d["stats"] = stats
+	return d
+
 var data: Dictionary = {}
 
 
@@ -107,7 +121,8 @@ static func _empty_stats() -> Dictionary:
 	return {
 		"vs_players": {"kills": 0, "deaths": 0, "assists": 0},
 		"vs_bots": {"kills": 0, "deaths": 0, "assists": 0},
-		"suicides": 0, "wins": 0, "matches": 0, "matches_incomplete": 0, "shots": 0, "hits": 0,
+		"suicides": 0, "wins": 0, "losses": 0, "matches": 0, "matches_incomplete": 0,
+		"win_streak": 0, "best_win_streak": 0, "shots": 0, "hits": 0,
 		"headshot_kills": 0, "damage_dealt": 0, "best_streak": 0, "seconds_played": 0, "weapon_kills": {},
 	}
 
@@ -165,6 +180,8 @@ static func migrate(d: Dictionary) -> Dictionary:
 				d = _migrate_3_to_4(d)
 			4:
 				d = _migrate_4_to_5(d)
+			5:
+				d = _migrate_5_to_6(d)
 			_:
 				return {}
 		version += 1
@@ -222,6 +239,57 @@ func stats() -> Dictionary:
 	return data.stats
 
 
+## Kills against players and bots combined.
+func total_kills() -> int:
+	var s := stats()
+	var vs_players: Dictionary = s.get("vs_players", {})
+	var vs_bots: Dictionary = s.get("vs_bots", {})
+	return int(vs_players.get("kills", 0)) + int(vs_bots.get("kills", 0))
+
+
+## Deaths to players, to bots, and by suicide combined (the vs_players /
+## vs_bots counters exclude suicides, which are tracked separately).
+func total_deaths() -> int:
+	var s := stats()
+	var vs_players: Dictionary = s.get("vs_players", {})
+	var vs_bots: Dictionary = s.get("vs_bots", {})
+	return int(vs_players.get("deaths", 0)) + int(vs_bots.get("deaths", 0)) \
+			+ int(s.get("suicides", 0))
+
+
+## Kills per death. With no deaths yet it is the kill count itself (0.0 for
+## a fresh profile), never infinity.
+func kd_ratio() -> float:
+	var deaths := total_deaths()
+	if deaths <= 0:
+		return float(maxi(total_kills(), 0))
+	return float(total_kills()) / float(deaths)
+
+
+## Fraction of completed matches won, 0.0-1.0 (0.0 before any completed
+## match; incomplete matches count neither way).
+func win_rate() -> float:
+	var s := stats()
+	var matches := int(s.get("matches", 0))
+	if matches <= 0:
+		return 0.0
+	return float(int(s.get("wins", 0))) / float(matches)
+
+
+## The weapon id with the most kills, or "" when nothing has a kill yet.
+## Ties go to the alphabetically first id, so the answer is stable.
+func top_weapon() -> String:
+	var weapon_kills: Dictionary = stats().get("weapon_kills", {})
+	var best_id := ""
+	var best_kills := 0
+	for id in weapon_kills:
+		var kills := int(weapon_kills[id])
+		if kills > best_kills or (kills == best_kills and kills > 0 and str(id) < best_id):
+			best_id = str(id)
+			best_kills = kills
+	return best_id
+
+
 ## Level from XP: level n → n+1 costs 400 + 100·n XP.
 static func level_for(total_xp: int) -> Dictionary:
 	var level := 1
@@ -277,12 +345,19 @@ func apply_results(results: Dictionary, player_id: int, completed: bool = true, 
 	s.seconds_played += row.ticks_played / TICK_RATE
 	if completed:
 		s.matches += 1
-		s.wins += 1 if won else 0
 		if won:
+			s.wins += 1
+			s.win_streak += 1
+			s.best_win_streak = maxi(s.best_win_streak, s.win_streak)
 			# One victory crate per win; the applied-result id above makes
 			# re-applying the same results grant nothing twice.
 			data.victory_crates = victory_crates() + 1
+		else:
+			s.losses += 1
+			s.win_streak = 0
 	else:
+		# An incomplete match is neither a win nor a loss and leaves the
+		# win streak untouched.
 		s.matches_incomplete += 1
 	for w in row.weapon_kills:
 		s.weapon_kills[String(w)] = s.weapon_kills.get(String(w), 0) + row.weapon_kills[w]

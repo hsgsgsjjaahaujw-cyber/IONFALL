@@ -126,6 +126,87 @@ func _head(shape: String, neon: String) -> void:
 				horn.rotation.z = -side * 0.45
 			_box(Vector3(0, 1.6, 0.11), Vector3(0.16, 0.16, 0.05), _cloth)
 			_eyes()
+		"falcon_helmet":
+			# Dark falcon helm: hooked beak, swept side feathers, crest fin.
+			var helm := _sphere(Vector3(0, 1.67, -0.01), 0.155, _armor)
+			helm.scale = Vector3(0.95, 1.02, 1.05)
+			_box(Vector3(0, 1.665, 0.135), Vector3(0.17, 0.035, 0.03), _energy, true)
+			var beak := _box(Vector3(0, 1.615, 0.155), Vector3(0.07, 0.035, 0.13),
+					_accent, neon != "none")
+			beak.rotation.x = 0.35
+			var hook := _box(Vector3(0, 1.565, 0.2), Vector3(0.045, 0.075, 0.035),
+					_accent, neon != "none")
+			hook.rotation.x = -0.25
+			_box(Vector3(0, 1.53, 0.11), Vector3(0.12, 0.07, 0.04), _cloth)
+			_box(Vector3(0, 1.835, -0.03), Vector3(0.025, 0.09, 0.18),
+					_accent, neon != "none")
+			for side in [-1.0, 1.0]:
+				for i in 3:
+					var feather := _box(
+							Vector3(side * (0.15 + 0.02 * i), 1.72 - 0.05 * i,
+									-0.05 - 0.03 * i),
+							Vector3(0.16 - 0.02 * i, 0.035, 0.018),
+							_armor.darkened(0.12 * i))
+					feather.rotation.z = side * (0.5 - 0.15 * i)
+					feather.rotation.y = -side * 0.35
+		"crow_mask":
+			# Matte crow hood with a long straight beak and silver brow.
+			var hood := _sphere(Vector3(0, 1.67, -0.03), 0.165, _cloth)
+			hood.scale = Vector3(0.95, 1.05, 1.05)
+			_box(Vector3(0, 1.6, 0.105), Vector3(0.16, 0.19, 0.05),
+					Color(0.03, 0.03, 0.05))
+			_eyes()
+			_box(Vector3(0, 1.7, 0.13), Vector3(0.15, 0.025, 0.025),
+					_accent, neon != "none")
+			var beak := _box(Vector3(0, 1.6, 0.19), Vector3(0.06, 0.04, 0.19),
+					_armor.darkened(0.2))
+			beak.rotation.x = 0.18
+			var tip := _box(Vector3(0, 1.545, 0.265), Vector3(0.04, 0.08, 0.03),
+					_accent, neon != "none")
+			tip.rotation.x = -0.2
+			for side in [-1.0, 1.0]:
+				for i in 2:
+					var cheek := _box(
+							Vector3(side * (0.13 + 0.015 * i), 1.62 - 0.06 * i,
+									-0.04 - 0.03 * i),
+							Vector3(0.13 - 0.02 * i, 0.03, 0.016), _cloth)
+					cheek.rotation.z = side * (0.45 - 0.15 * i)
+					cheek.rotation.y = -side * 0.3
+		"scarf":
+			# Battle scarf: face wrap, neck ring, twin tails behind.
+			_box(Vector3(0, 1.66, 0.12), Vector3(0.16, 0.045, 0.03), _cloth)
+			_eyes()
+			_box(Vector3(0, 1.555, 0.115), Vector3(0.17, 0.11, 0.05),
+					_armor.lightened(0.08))
+			_box(Vector3(0, 1.585, 0.145), Vector3(0.13, 0.02, 0.012),
+					_energy, neon != "none")
+			_torus(Vector3(0, 1.49, 0), 0.125, 0.045, _armor.lightened(0.05),
+					false, true)
+			_sphere(Vector3(0.07, 1.47, 0.12), 0.035, _accent, neon != "none")
+			for side in [-1.0, 1.0]:
+				var tail := _box(Vector3(side * 0.09, 1.27, -0.19),
+						Vector3(0.11, 0.42, 0.02), _cloth)
+				tail.rotation.x = 0.12
+				tail.rotation.z = side * 0.08
+				_box(Vector3(side * 0.105, 1.07, -0.215), Vector3(0.11, 0.03, 0.02),
+						_energy, neon != "none")
+		"headphones":
+			# Tactical headset: band, ear cups with glowing rings, mic boom.
+			_box(Vector3(0, 1.66, 0.12), Vector3(0.16, 0.045, 0.03), _cloth)
+			_eyes()
+			_box(Vector3(0, 1.56, 0.115), Vector3(0.14, 0.1, 0.045), _cloth)
+			_torus(Vector3(0, 1.67, -0.01), 0.155, 0.02, _armor)
+			for side in [-1.0, 1.0]:
+				var cup := _cylinder(Vector3(side * 0.155, 1.65, 0), 0.065, 0.05,
+						_armor)
+				cup.rotation.z = PI / 2.0
+				var ring := _cylinder(Vector3(side * 0.165, 1.65, 0), 0.04, 0.055,
+						_energy, true)
+				ring.rotation.z = PI / 2.0
+			var boom := _box(Vector3(0.11, 1.565, 0.09), Vector3(0.018, 0.018, 0.17),
+					_cloth)
+			boom.rotation.y = 0.45
+			_sphere(Vector3(0.065, 1.56, 0.16), 0.022, _energy, true)
 		_:  # none: bare head still gets the glowing-eye mask band
 			_box(Vector3(0, 1.66, 0.12), Vector3(0.16, 0.045, 0.03), _cloth)
 			_eyes()
@@ -148,6 +229,26 @@ func _top(shape: String, neon: String) -> void:
 				pad.scale = Vector3(1.0, 0.75, 1.05)
 		"cape":
 			_cape(neon)
+		"falcon_armor":
+			# Falcon shoulder armour: split chest shell (no front board),
+			# layered feather pauldrons sweeping down the upper arms.
+			_box(Vector3(0, 1.43, 0.16), Vector3(0.42, 0.24, 0.05),
+					_armor.lightened(0.08))
+			_box(Vector3(0, 1.18, 0.155), Vector3(0.36, 0.24, 0.045),
+					_armor.darkened(0.05))
+			_box(Vector3(0, 1.31, 0.19), Vector3(0.045, 0.4, 0.015), _energy, true)
+			for side in [-1.0, 1.0]:
+				var pad := _sphere(Vector3(side * 0.29, 1.53, 0), 0.145, _armor)
+				pad.scale = Vector3(1.0, 0.72, 1.05)
+				_box(Vector3(side * 0.29, 1.6, 0.02), Vector3(0.17, 0.025, 0.15),
+						_energy, true)
+				for i in 3:
+					var plate := _box(
+							Vector3(side * (0.335 + 0.015 * i), 1.44 - 0.1 * i, -0.02),
+							Vector3(0.13, 0.05, 0.16), _armor.darkened(0.1 * i))
+					plate.rotation.z = side * 0.35
+		"feather_cape":
+			_feather_cape(neon)
 		"coat":
 			# Long coat: fitted torso + thin tails behind the legs.
 			_box(Vector3(0, 1.3, 0.15), Vector3(0.4, 0.44, 0.04), _cloth)
@@ -185,6 +286,25 @@ func _cape(neon: String) -> void:
 		var hem := _box(Vector3(x * 1.12, 0.54, -0.26 - absf(x) * 0.12),
 				Vector3(0.15, 0.03, 0.02), _energy, neon != "none")
 		hem.rotation.z = -x * 0.35
+
+
+## The feather cape: a shoulder mantle and three rows of overlapping
+## feather panels behind the back, glowing tips on the last row — thin
+## cloth behind the body, never a board through it.
+func _feather_cape(neon: String) -> void:
+	_box(Vector3(0, 1.52, -0.14), Vector3(0.4, 0.05, 0.05), _accent, neon != "none")
+	_sphere(Vector3(0, 1.47, 0.16), 0.035, _energy, true)
+	for row in 3:
+		for i in 3:
+			var x := (float(i) - 1.0) * 0.15
+			var feather := _box(
+					Vector3(x, 1.36 - 0.3 * row, -0.2 - 0.02 * row - absf(x) * 0.1),
+					Vector3(0.14, 0.34, 0.018), _cloth.lightened(0.05 * row))
+			feather.rotation.x = 0.1
+			feather.rotation.z = -x * 0.3
+			if row == 2:
+				_box(Vector3(x * 1.08, 0.58, -0.27 - absf(x) * 0.1),
+						Vector3(0.14, 0.03, 0.02), _energy, neon != "none")
 
 
 func _pants(shape: String) -> void:
@@ -269,6 +389,27 @@ func _backpack(shape: String, neon: String) -> void:
 							Vector3(0.16 - 0.03 * i, 0.022, 0.02), _energy, true)
 					edge.rotation.z = side * (0.55 - 0.18 * i)
 					edge.rotation.y = -side * 0.3
+		"falcon_wings":
+			# Folded falcon wings: a spine mount on the back and four
+			# layered feather blades per side fanning behind the shoulders,
+			# dark cloth with a glowing leading edge. Bigger than the shadow
+			# wings, still inside the body-width bound.
+			_box(Vector3(0, 1.34, -0.23), Vector3(0.12, 0.48, 0.06), _armor)
+			_sphere(Vector3(0, 1.46, -0.27), 0.04, _energy, true)
+			_box(Vector3(0, 1.22, -0.27), Vector3(0.04, 0.3, 0.015), _energy, true)
+			for side in [-1.0, 1.0]:
+				for i in 4:
+					var blade := _box(
+							Vector3(side * (0.2 + 0.07 * i), 1.56 - 0.15 * i, -0.25),
+							Vector3(0.34 - 0.04 * i, 0.085, 0.018),
+							_cloth.lightened(0.04 * i))
+					blade.rotation.z = side * (0.7 - 0.2 * i)
+					blade.rotation.y = -side * 0.3
+					var edge := _box(
+							Vector3(side * (0.3 + 0.07 * i), 1.63 - 0.15 * i, -0.26),
+							Vector3(0.2 - 0.03 * i, 0.022, 0.02), _energy, true)
+					edge.rotation.z = side * (0.7 - 0.2 * i)
+					edge.rotation.y = -side * 0.3
 
 
 # --- Shape helpers ---
@@ -320,13 +461,16 @@ func _cylinder(pos: Vector3, radius: float, height: float, color: Color,
 	return _add(mesh, pos, color, glow)
 
 
+## Ring standing upright (halo, headphone band); `flat` lays it around
+## the neck instead (scarf).
 func _torus(pos: Vector3, radius: float, tube: float, color: Color,
-		glow: bool = false) -> MeshInstance3D:
+		glow: bool = false, flat: bool = false) -> MeshInstance3D:
 	var mesh := TorusMesh.new()
 	mesh.inner_radius = radius - tube
 	mesh.outer_radius = radius + tube
 	mesh.rings = 24
 	mesh.ring_segments = 8
 	var mi := _add(mesh, pos, color, glow)
-	mi.rotation.x = PI / 2.0
+	if not flat:
+		mi.rotation.x = PI / 2.0
 	return mi

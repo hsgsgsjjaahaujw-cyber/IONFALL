@@ -89,3 +89,22 @@ func test_lmg() -> void:
 	assert_gte(w.reload_ticks, 240, "slow reload is the LMG's cost")
 	assert_true(Loadouts.PRIMARIES.has(w), "choosable before the match")
 	assert_eq(WeaponIcons.display_name(w.id), tr("WEAPON_LMG"), "named in the HUD")
+
+
+func test_void_rifle() -> void:
+	var w: WeaponData = load("res://data/weapons/void_rifle.tres")
+	assert_eq(_ttk(w, false), 30, "6 body shots x27 = 0.50 s")
+	assert_eq(_ttk(w, true), 24, "optimal headshots = 0.40 s")
+	assert_true(Loadouts.PRIMARIES.has(w), "choosable before the match")
+	assert_eq(WeaponIcons.display_name(w.id), tr("WEAPON_VOID_RIFLE"), "named in the HUD")
+	assert_eq(Weapons.index_of(w.id), Weapons.VOID, "appended to the wire order")
+
+
+func test_storm_pistol() -> void:
+	var w: WeaponData = load("res://data/weapons/storm_pistol.tres")
+	assert_eq(_ttk(w, false), 27, "10 body shots x16 fast = 0.45 s up close")
+	assert_eq(_ttk(w, true), 21, "optimal headshots = 0.35 s")
+	assert_almost_eq(w.damage_at(26.0), 16.0 * 0.4, 0.01, "40% from 26 m: close range only")
+	assert_true(Loadouts.PRIMARIES.has(w), "choosable before the match")
+	assert_eq(WeaponIcons.display_name(w.id), tr("WEAPON_STORM_PISTOL"), "named in the HUD")
+	assert_eq(Weapons.index_of(w.id), Weapons.STORM, "appended to the wire order")

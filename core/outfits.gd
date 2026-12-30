@@ -42,6 +42,15 @@ const CATALOG := [
 	{"id": "golden_knight", "name": "OUTFIT_GOLDEN_KNIGHT", "price": 0, "gems": 120, "palette": 24,
 		"rarity": "legendary",
 		"main": Color(0.98, 0.72, 0.12), "accent": Color(1.0, 0.95, 0.8)},
+	{"id": "crow_shadow", "name": "OUTFIT_CROW_SHADOW", "price": 2800, "palette": 25,
+		"rarity": "rare",
+		"main": Color(0.04, 0.04, 0.07), "accent": Color(0.75, 0.8, 0.9)},
+	{"id": "violet_silver", "name": "OUTFIT_VIOLET_SILVER", "price": 4800, "palette": 26,
+		"rarity": "epic",
+		"main": Color(0.42, 0.18, 0.85), "accent": Color(0.9, 0.92, 0.97)},
+	{"id": "mx1_falcon", "name": "OUTFIT_MX1_FALCON", "price": 0, "gems": 150, "palette": 27,
+		"rarity": "legendary",
+		"main": Color(0.08, 0.07, 0.12), "accent": Color(0.95, 0.72, 0.15)},
 ]
 
 

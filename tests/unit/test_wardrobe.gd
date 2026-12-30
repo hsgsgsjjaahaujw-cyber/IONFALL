@@ -11,7 +11,7 @@ func test_catalogue_is_complete() -> void:
 			assert_false(ids.has(piece.id), "unique piece id %s/%s" % [slot, piece.id])
 			ids[piece.id] = true
 			assert_ne(tr(piece.name), piece.name, "piece name translated: %s" % piece.name)
-	assert_eq(Wardrobe.PRESETS.size(), 6, "six ready sets from the reference art")
+	assert_eq(Wardrobe.PRESETS.size(), 11, "eleven ready sets (phase 6 added five)")
 	for preset: Dictionary in Wardrobe.PRESETS:
 		assert_eq(Wardrobe.normalize(preset.look), preset.look,
 				"set %s is a valid look" % preset.id)
@@ -87,7 +87,8 @@ func test_outfit_pieces_fit_the_body() -> void:
 					"%s piece stays within body width" % preset.id)
 			assert_between(mi.position.y - half.y, -0.05, 2.0,
 					"%s piece within body height" % preset.id)
-			# No big flat board: a wide piece must be thin cloth behind
-			# the back (cape/wings), never across the front.
-			if aabb.size.x > 0.3 and aabb.size.y > 0.3:
+			# No big flat board: a piece wider than the fitted chest
+			# plate (0.43 m) must be thin cloth behind the back
+			# (cape/wings), never a slab across the front.
+			if aabb.size.x > 0.45 and aabb.size.y > 0.3:
 				assert_lt(mi.position.z, 0.0, "%s big panel hangs behind" % preset.id)

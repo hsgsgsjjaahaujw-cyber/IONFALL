@@ -55,6 +55,9 @@ func test_applied_ids_are_capped() -> void:
 		p.apply_results(_results(_row(), 5, 2, "id-%d" % i), 5)
 	assert_eq(p.data.applied_results.size(), ProfileData.MAX_APPLIED_IDS)
 	assert_eq(p.stats().matches, ProfileData.MAX_APPLIED_IDS + 20)
+	assert_eq(p.stats().win_streak, ProfileData.MAX_APPLIED_IDS + 20, "every capped-id match was a win")
+	assert_eq(p.stats().best_win_streak, ProfileData.MAX_APPLIED_IDS + 20)
+	assert_eq(p.stats().losses, 0)
 
 
 func test_incomplete_and_unconfirmed() -> void:
@@ -63,7 +66,104 @@ func test_incomplete_and_unconfirmed() -> void:
 	assert_eq(p.stats().matches_incomplete, 1)
 	assert_eq(p.stats().matches, 0)
 	assert_eq(p.stats().wins, 0, "no win for an incomplete match")
+	assert_eq(p.stats().losses, 0, "no loss for an incomplete match")
+	assert_eq(p.stats().win_streak, 0)
 	assert_eq(p.data.unconfirmed_results, 1)
+
+
+func test_losses_and_win_streaks() -> void:
+	var p := ProfileData.fresh()
+	assert_eq([p.stats().losses, p.stats().win_streak, p.stats().best_win_streak], [0, 0, 0],
+			"fresh profile starts clean")
+	p.apply_results(_results(_row(), 5, 2, "w-1"), 5)
+	p.apply_results(_results(_row(), 5, 2, "w-2"), 5)
+	assert_eq([p.stats().wins, p.stats().losses, p.stats().win_streak, p.stats().best_win_streak],
+			[2, 0, 2, 2], "two completed wins build the streak")
+	p.apply_results(_results(_row(), 5, 2, "partial"), 5, false)  # incomplete
+	assert_eq([p.stats().matches, p.stats().losses, p.stats().win_streak], [2, 0, 2],
+			"an incomplete match neither breaks nor extends the streak")
+	p.apply_results(_results(_row(), 5, 2, "w-3"), 5)
+	assert_eq([p.stats().win_streak, p.stats().best_win_streak], [3, 3])
+	p.apply_results(_results(_row(), 9, 2, "l-1"), 5)  # someone else won
+	assert_eq([p.stats().wins, p.stats().losses, p.stats().win_streak, p.stats().best_win_streak],
+			[3, 1, 0, 3], "a completed loss counts and resets the streak, best kept")
+	p.apply_results(_results(_row(), 5, 2, "w-4"), 5)
+	assert_eq([p.stats().win_streak, p.stats().best_win_streak], [1, 3],
+			"the streak rebuilds from zero without lowering the best")
+	assert_eq(p.apply_results(_results(_row(), 5, 2, "w-4"), 5), -1, "same result id")
+	assert_eq(p.stats().win_streak, 1, "re-applying extends nothing")
+	var parsed := ProfileData.from_text(p.to_text())
+	assert_eq([parsed.profile.stats().losses, parsed.profile.stats().win_streak,
+			parsed.profile.stats().best_win_streak], [1, 1, 3], "losses and streaks survive save/load")
+
+
+func test_v5_save_migrates_losses_and_streaks() -> void:
+	# A v5 save: no losses/streak keys; losses derive from matches - wins,
+	# the streaks start at 0 (the order of past results is unknown).
+	var p := ProfileData.fresh()
+	p.data.version = 5
+	p.data.stats.matches = 10
+	p.data.stats.wins = 4
+	p.data.stats.erase("losses")
+	p.data.stats.erase("win_streak")
+	p.data.stats.erase("best_win_streak")
+	var parsed := ProfileData.from_text(p.to_text())
+	assert_false(parsed.is_empty())
+	assert_eq(int(parsed.profile.data.version), 6)
+	assert_eq([parsed.profile.stats().losses, parsed.profile.stats().win_streak,
+			parsed.profile.stats().best_win_streak], [6, 0, 0], "losses derived, streaks fresh")
+	# Wins past matches (a corrupt/hand-edited save) never derive negative losses.
+	p.data.stats.matches = 2
+	p.data.stats.wins = 5
+	parsed = ProfileData.from_text(p.to_text())
+	assert_eq(parsed.profile.stats().losses, 0, "derived losses clamp at zero")
+	# Values already present are kept, with best covering the current streak.
+	p.data.stats.matches = 10
+	p.data.stats.wins = 4
+	p.data.stats.losses = 3
+	p.data.stats.win_streak = 2
+	p.data.stats.best_win_streak = 1
+	parsed = ProfileData.from_text(p.to_text())
+	assert_eq([parsed.profile.stats().losses, parsed.profile.stats().win_streak,
+			parsed.profile.stats().best_win_streak], [3, 2, 2], "existing values kept and clamped sane")
+	# The shipped v5 fixture (1 completed match, won) migrates the same way,
+	# while the v6 fixture keeps its recorded streak.
+	var v5 := ProfileData.from_text(FileAccess.get_file_as_string(FIXTURES + "profile_v5.json"))
+	assert_eq([v5.profile.stats().losses, v5.profile.stats().win_streak,
+			v5.profile.stats().best_win_streak], [0, 0, 0], "v5 fixture: no losses, streaks fresh")
+	var v6 := ProfileData.from_text(FileAccess.get_file_as_string(FIXTURES + "profile_v6.json"))
+	assert_eq([v6.profile.stats().losses, v6.profile.stats().win_streak,
+			v6.profile.stats().best_win_streak], [0, 1, 1], "v6 fixture keeps its streak")
+
+
+func test_stat_helpers() -> void:
+	var p := ProfileData.fresh()
+	assert_eq([p.total_kills(), p.total_deaths()], [0, 0])
+	assert_almost_eq(p.kd_ratio(), 0.0, 0.0001, "no kills, no deaths")
+	assert_almost_eq(p.win_rate(), 0.0, 0.0001, "no completed matches")
+	assert_eq(p.top_weapon(), "", "no weapon kills yet")
+	# Win: 10 kills (4 vs bots), 6 deaths (2 vs bots, 1 suicide).
+	p.apply_results(_results(_row({"kills": 10, "kills_vs_bots": 4, "deaths": 6,
+			"deaths_vs_bots": 2, "suicides": 1,
+			"weapon_kills": {&"pulse_rifle": 3, &"lmg": 5}}), 5, 2, "h-1"), 5)
+	# Loss: 2 more kills, no deaths; pulse_rifle catches lmg at 5.
+	p.apply_results(_results(_row({"kills": 2,
+			"weapon_kills": {&"pulse_rifle": 2}}), 9, 2, "h-2"), 5)
+	assert_eq(p.total_kills(), 12, "players + bots")
+	assert_eq(p.total_deaths(), 6, "players + bots + suicides")
+	assert_almost_eq(p.kd_ratio(), 2.0, 0.0001)
+	assert_almost_eq(p.win_rate(), 0.5, 0.0001, "1 win of 2 completed")
+	assert_eq(p.top_weapon(), "lmg", "tie at 5 kills goes to the alphabetically first id")
+	p.apply_results(_results(_row({"kills": 1,
+			"weapon_kills": {&"pulse_rifle": 1}}), 5, 2, "h-3"), 5)
+	assert_eq(p.top_weapon(), "pulse_rifle", "6 kills beats 5")
+	assert_almost_eq(p.win_rate(), 2.0 / 3.0, 0.0001)
+	# No deaths yet: K/D is the kill count, never infinity.
+	var flawless := ProfileData.fresh()
+	flawless.apply_results(_results(_row({"kills": 5}), 5, 2, "h-4"), 5)
+	assert_eq(flawless.total_deaths(), 0)
+	assert_almost_eq(flawless.kd_ratio(), 5.0, 0.0001)
+	assert_almost_eq(flawless.win_rate(), 1.0, 0.0001)
 
 
 func test_levels() -> void:
@@ -91,6 +191,11 @@ func test_every_fixture_migrates_to_current() -> void:
 		assert_false(parsed.is_empty(), "%s loads" % f)
 		assert_eq(int(parsed.profile.data.version), ProfileData.SCHEMA_VERSION, "%s migrated" % f)
 		assert_gt(parsed.profile.stats().vs_players.kills, 0, "%s keeps its stats" % f)
+		var s: Dictionary = parsed.profile.stats()
+		for k in ["losses", "win_streak", "best_win_streak"]:
+			assert_true(s.has(k), "%s has stats.%s" % [f, k])
+		assert_eq(s.losses, s.matches - s.wins, "%s: completed = wins + losses" % f)
+		assert_gte(s.best_win_streak, s.win_streak, "%s: best streak covers current" % f)
 	assert_gte(found, ProfileData.SCHEMA_VERSION, "a fixture for every schema version")
 
 

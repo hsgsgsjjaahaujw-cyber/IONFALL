@@ -15,6 +15,8 @@ const NAME_KEYS := {
 	&"frag_grenade": "WEAPON_FRAG_GRENADE",
 	&"melee": "WEAPON_MELEE",
 	&"lmg": "WEAPON_LMG",
+	&"void_rifle": "WEAPON_VOID_RIFLE",
+	&"storm_pistol": "WEAPON_STORM_PISTOL",
 }
 
 
@@ -71,6 +73,20 @@ static func draw(canvas: CanvasItem, id: StringName, rect: Rect2, color: Color) 
 			poly.call([Vector2(24, 6), Vector2(34, 6), Vector2(34, 10), Vector2(24, 10)])  # carry handle
 			line.call(Vector2(48, 16), Vector2(54, 27), 2)  # bipod
 			line.call(Vector2(48, 16), Vector2(43, 27), 2)
+		&"void_rifle":  # NX-Ω: sleek angular body, glowing core, pronged muzzle
+			poly.call([Vector2(2, 14), Vector2(18, 10), Vector2(50, 11), Vector2(54, 14),
+					Vector2(50, 17), Vector2(36, 18), Vector2(39, 27), Vector2(30, 27),
+					Vector2(26, 18), Vector2(14, 19), Vector2(11, 25), Vector2(4, 22), Vector2(2, 18)])
+			canvas.draw_circle(o + Vector2(32, 14) * u, 3.2 * u.y, color)  # energy core
+			line.call(Vector2(54, 11), Vector2(63, 9), 2)  # upper prong
+			line.call(Vector2(54, 17), Vector2(63, 19), 2)  # lower prong
+			poly.call([Vector2(24, 6), Vector2(36, 6), Vector2(36, 10), Vector2(24, 10)])  # light scope
+		&"storm_pistol":  # P90: compact bullpup block, top magazine, thumbhole grip
+			poly.call([Vector2(6, 11), Vector2(54, 11), Vector2(58, 15), Vector2(54, 19),
+					Vector2(40, 19), Vector2(42, 27), Vector2(33, 27), Vector2(30, 20),
+					Vector2(18, 20), Vector2(15, 26), Vector2(8, 26), Vector2(6, 19)])
+			poly.call([Vector2(14, 7), Vector2(46, 7), Vector2(46, 11), Vector2(14, 11)])  # top mag
+			line.call(Vector2(58, 15), Vector2(63, 15), 3)
 		&"melee":
 			poly.call([Vector2(6, 26), Vector2(38, 8), Vector2(58, 4), Vector2(44, 16),
 					Vector2(20, 28)])

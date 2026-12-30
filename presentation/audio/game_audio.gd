@@ -52,11 +52,18 @@ const WEAPON_PROFILES := {
 	# louder and carrying further, with a dull sub layer under each shot.
 	"lmg": {"pitch": 0.82, "volume": 1.5, "cutoff": 9000.0, "unit": 7.5, "range": 80.0,
 			"layer": ["explosion", -19.0, 1.9]},
+	# Violet energy zap: bright and high over the rifle stream it reuses,
+	# with a short sci-fi slap-back so it never reads as the M416.
+	"void_rifle": {"pitch": 1.22, "volume": -0.5, "cutoff": 16000.0, "unit": 6.5, "range": 75.0,
+			"echoes": [[0.09, -20.0, 1.15]]},
+	# P90 buzz: the highest, lightest voice, gone within a street or two.
+	"storm_pistol": {"pitch": 1.52, "volume": -4.5, "cutoff": 9500.0, "unit": 4.0, "range": 42.0},
 	# Short swing, only really audible up close.
 	"melee": {"pitch": 0.92, "volume": 1.0, "cutoff": 9000.0, "unit": 4.0, "range": 40.0},
 }
 ## Weapon id -> stream name, where they differ.
-const WEAPON_STREAMS := {"arc_launcher": "arc_launch", "lmg": "pulse_rifle"}
+const WEAPON_STREAMS := {"arc_launcher": "arc_launch", "lmg": "pulse_rifle",
+		"void_rifle": "pulse_rifle", "storm_pistol": "flux_smg"}
 
 var listener: Node3D  ## the camera: listener position for occlusion
 

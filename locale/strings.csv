@@ -603,3 +603,31 @@ WARDROBE_COLOR_PINK,Pink,وردي
 WARDROBE_COLOR_ORANGE,Orange,برتقالي
 WARDROBE_COLOR_OLIVE,Olive,زيتوني
 WARDROBE_COLOR_DESERT,Desert,صحراوي
+WEAPON_VOID_RIFLE,NX-Ω Energy Rifle,بندقية طاقة NX-Ω
+WEAPON_STORM_PISTOL,P90 SMG,رشاش P90
+TAG_VOID,VOID,طاقة
+TAG_STORM,P90,P90
+PROFILE_TILE_KD,K/D ratio,معدل القتل
+PROFILE_TILE_LOSSES,Losses,جولات الخسارة
+PROFILE_TILE_WIN_RATE,Win rate,نسبة الفوز
+PROFILE_TILE_WIN_STREAK,Best win streak,أفضل سلسلة انتصارات
+PROFILE_CURRENT_STREAK,Current,الحالية
+PROFILE_TOP_WEAPON,Most lethal weapon,أكثر سلاح تدميرًا
+PROFILE_WEAPON_KILLS,%d kills,%d قتلة
+PROFILE_SKIN_WEAPON,Current skin: %s · Weapon: %s,السكن الحالي: %s · السلاح: %s
+PROFILE_TIME_VALUE,%dh %dm,%d ساعة %d دقيقة
+OUTFIT_CROW_SHADOW,Crow Shadow,غراب الظل
+OUTFIT_VIOLET_SILVER,Violet Silver,درع بنفسجي فضي
+OUTFIT_MX1_FALCON,MX1 Falcon,صقر MX1
+WARDROBE_FALCON_HELMET,Falcon helmet,خوذة الصقر
+WARDROBE_CROW_MASK,Crow mask,قناع الغراب
+WARDROBE_SCARF,Battle scarf,وشاح المعركة
+WARDROBE_HEADPHONES,Tactical headphones,سماعات تكتيكية
+WARDROBE_FALCON_ARMOR,Falcon shoulder armor,درع كتف الصقر
+WARDROBE_FEATHER_CAPE,Feather cape,عباءة الريش
+WARDROBE_FALCON_WINGS,Falcon wings,أجنحة الصقر
+WARDROBE_SET_CROW,Crow Shadow set,طقم غراب الظل
+WARDROBE_SET_VIOLET_SILVER,Violet Silver set,طقم الدرع البنفسجي الفضي
+WARDROBE_SET_MX1_FALCON,MX1 Falcon set,طقم صقر MX1
+WARDROBE_SET_NINJA,Black Ninja set,طقم النينجا الأسود
+WARDROBE_SET_GOLDEN_KNIGHT,Golden Knight set,طقم الفارس الذهبي

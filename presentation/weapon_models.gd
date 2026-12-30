@@ -30,6 +30,10 @@ const MODELS := {
 	&"flux_smg": [0.3, Vector3(0.2, -0.2, -0.458), Vector2(0.0, 0.26), Vector2(0.665, -0.15), Vector2(0.3, 0.08)],
 	# LMG reuses the AKM mesh, scaled up, until it has its own model.
 	&"lmg": [0.48, Vector3(0.21, -0.21, -0.5), Vector2(0.0, 0.03), Vector2(0.625, -0.2), Vector2(0.38, -0.08)],
+	# NX-Ω reuses the M416 mesh, stretched a little, until it has its own.
+	&"void_rifle": [0.42, Vector3(0.2, -0.18, -0.5), Vector2(0.0, 0.09), Vector2(0.697, -0.18), Vector2(0.4, -0.11)],
+	# P90 reuses the MP5 mesh until it has its own bullpup model.
+	&"storm_pistol": [0.32, Vector3(0.2, -0.2, -0.458), Vector2(0.0, 0.26), Vector2(0.665, -0.15), Vector2(0.3, 0.08)],
 }
 const GRENADE := "frag_grenade"
 ## Past this distance (metres) a model shows its stand-in (far_path, built
@@ -44,7 +48,7 @@ const FAR_MARGIN := 0.5
 static func paths() -> PackedStringArray:
 	var out := PackedStringArray()
 	for id: StringName in MODELS:
-		if id != &"lmg":  # stand-in mesh, already listed as burst_rifle
+		if id != &"lmg" and id != &"void_rifle" and id != &"storm_pistol":  # stand-ins, listed under their mesh
 			out.append(DIR + String(id) + ".glb")
 	out.append(DIR + GRENADE + ".glb")
 	for p in out.duplicate():
@@ -110,6 +114,10 @@ static func grenade(height: float) -> Node3D:
 static func _load(name: String) -> Node3D:
 	if name == "lmg":
 		name = "burst_rifle"  # stand-in mesh, see MODELS
+	elif name == "void_rifle":
+		name = "pulse_rifle"  # stand-in mesh, see MODELS
+	elif name == "storm_pistol":
+		name = "flux_smg"  # stand-in mesh, see MODELS
 	var model: Node3D = (load(DIR + name + ".glb") as PackedScene).instantiate()
 	var far_mesh: Mesh = load(far_path(DIR + name + ".glb")) if ResourceLoader.exists(far_path(DIR + name + ".glb")) else null
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
