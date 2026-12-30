@@ -89,15 +89,51 @@ static func box(bg: Color, border: Color = Color.TRANSPARENT, border_width: int 
 	return s
 
 
-## Panel with a thin outline and a brighter accent edge on the left.
-static func panel(bg: Color = PANEL, accent: Color = ACCENT, margin: float = 20.0) -> StyleBoxFlat:
-	var s := box(bg, LINE, 1, 0.0, margin, margin)
-	s.border_width_left = 3
-	s.border_color = Color(accent, 0.5)
-	s.set_corner_radius_all(2)
-	s.shadow_color = Color(0, 0, 0, 0.35)
-	s.shadow_size = 12
+## Panel: violet gradient (lit top edge fading to near-black), a glowing
+## accent border and rounded corners, baked into one small texture so
+## every card reads rich without per-frame cost. Cached per colour pair.
+static var _panel_cache: Dictionary = {}
+
+
+static func panel(bg: Color = PANEL, accent: Color = ACCENT, margin: float = 20.0) -> StyleBoxTexture:
+	var key := "%s|%s" % [bg.to_html(), accent.to_html()]
+	if not _panel_cache.has(key):
+		_panel_cache[key] = _gradient_texture(bg, accent)
+	var s := StyleBoxTexture.new()
+	s.texture = _panel_cache[key]
+	s.set_texture_margin_all(14.0)
+	s.content_margin_left = margin
+	s.content_margin_right = margin
+	s.content_margin_top = margin
+	s.content_margin_bottom = margin
+	s.shadow_color = Color(accent, 0.28)
+	s.shadow_size = 10
+	s.shadow_offset = Vector2(0, 3)
 	return s
+
+
+## 96×96 nine-patch: vertical gradient from a violet-lit top to a deep
+## bottom, 2px accent border (brighter on the left), 12px corners.
+static func _gradient_texture(bg: Color, accent: Color) -> ImageTexture:
+	var size := 96
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var top := bg.lerp(VIOLET, 0.38).lightened(0.22)
+	var bottom := bg.lerp(BG, 0.55)
+	for y in size:
+		var row := top.lerp(bottom, float(y) / float(size - 1))
+		for x in size:
+			# Rounded-corner alpha.
+			var cx := clampf(x + 0.5, 12.0, size - 12.0)
+			var cy := clampf(y + 0.5, 12.0, size - 12.0)
+			var d := Vector2(x + 0.5 - cx, y + 0.5 - cy).length()
+			var a := clampf(12.5 - d, 0.0, 1.0)
+			var col := row
+			# Border band: accent, strongest on the left edge and top.
+			if d > 10.0 or x < 3 or y < 2 or x >= size - 2 or y >= size - 2:
+				var glow := 0.85 if x < 3 else (0.6 if y < 2 else 0.38)
+				col = Color(accent, 1.0).lerp(row, 1.0 - glow)
+			img.set_pixel(x, y, Color(col, a * maxf(bg.a, 0.92)))
+	return ImageTexture.create_from_image(img)
 
 
 ## Full-screen overlay for in-game menus: dims the game, darkest on the
@@ -216,9 +252,15 @@ func build() -> Theme:
 	t.set_font_size("font_size", "DimLabel", 17)
 
 	# Buttons: skewed dark plates; hover lights the edge, press fills.
-	var normal := box(Color(0.1, 0.06, 0.18, 0.88), Color(ACCENT, 0.18), 1, SKEW, 22, 10)
-	var hover := box(Color(0.2, 0.11, 0.34, 0.96), Color(ACCENT, 0.85), 1, SKEW, 22, 10)
+	var normal := box(Color(0.13, 0.08, 0.24, 0.9), Color(VIOLET, 0.45), 1, SKEW, 22, 10)
+	normal.shadow_color = Color(VIOLET, 0.22)
+	normal.shadow_size = 8
+	normal.shadow_offset = Vector2(0, 2)
+	var hover := box(Color(0.26, 0.14, 0.44, 0.97), Color(ACCENT, 0.9), 1, SKEW, 22, 10)
 	hover.border_width_left = 4
+	hover.shadow_color = Color(VIOLET, 0.55)
+	hover.shadow_size = 14
+	hover.shadow_offset = Vector2(0, 2)
 	var pressed := box(Color(VIOLET, 0.45), ACCENT, 1, SKEW, 22, 10)
 	var disabled := box(Color(0.07, 0.05, 0.11, 0.5), Color(1, 1, 1, 0.06), 1, SKEW, 22, 10)
 	var focus := box(Color.TRANSPARENT, Color(ACCENT, 0.9), 2, SKEW, 22, 10)
@@ -238,8 +280,15 @@ func build() -> Theme:
 		t.set_color("font_focus_color", type, Color.WHITE)
 		t.set_color("font_disabled_color", type, Color(TEXT_DIM, 0.5))
 	_variation(t, "PrimaryButton", "Button")
-	t.set_stylebox("normal", "PrimaryButton", box(Color(ACCENT, 0.9), ACCENT, 1, SKEW, 26, 12))
-	var p_hover := box(Color(1.0, 0.85, 0.45), Color.WHITE, 1, SKEW, 26, 12)
+	var p_normal := box(Color(ACCENT, 0.95), Color(1.0, 0.88, 0.5), 1, SKEW, 26, 12)
+	p_normal.shadow_color = Color(ACCENT, 0.5)
+	p_normal.shadow_size = 16
+	p_normal.shadow_offset = Vector2(0, 3)
+	t.set_stylebox("normal", "PrimaryButton", p_normal)
+	var p_hover := box(Color(1.0, 0.87, 0.48), Color.WHITE, 1, SKEW, 26, 12)
+	p_hover.shadow_color = Color(ACCENT, 0.75)
+	p_hover.shadow_size = 20
+	p_hover.shadow_offset = Vector2(0, 3)
 	t.set_stylebox("hover", "PrimaryButton", p_hover)
 	t.set_stylebox("pressed", "PrimaryButton", box(Color(ACCENT_DEEP), ACCENT, 1, SKEW, 26, 12))
 	t.set_stylebox("hover_pressed", "PrimaryButton", box(Color(ACCENT_DEEP), ACCENT, 1, SKEW, 26, 12))

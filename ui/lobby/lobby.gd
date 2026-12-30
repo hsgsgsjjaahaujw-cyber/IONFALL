@@ -587,7 +587,7 @@ func _build_ui() -> void:
 	maps.add_theme_constant_override("separation", 14)
 	settings.add_child(maps)
 	for id: String in Maps.PLAYABLE:
-		var tile := MenuTile.make(Maps.LIST[id].name, Maps.LIST[id].blurb, "", load(Maps.LIST[id].thumb))
+		var tile := MenuTile.make(Maps.LIST[id].name, Maps.LIST[id].blurb, "", Art.texture(Maps.LIST[id].thumb))
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.read_only = not _host
 		tile.pressed.connect(func() -> void: _apply({"map": id}))

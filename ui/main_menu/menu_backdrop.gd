@@ -1,9 +1,9 @@
 extends Node3D
-## Main-menu backdrop (MX1 phase 5): a code-built violet future city —
-## towers with lit windows, a glowing energy ring, a light waterfall and
-## a big moon — with the player's own character standing hero-style in
-## the middle wearing their saved wardrobe look, and a few dressed bots
-## running laps behind. Presentation only; rebuilt look on profile change.
+## Main-menu backdrop (MX1): generated violet future-city art
+## (ui/art/lobby_bg.b64, decoded at runtime) on a backdrop plane, with the player's own
+## character standing hero-style in the middle wearing their saved
+## wardrobe look, and a few dressed bots running laps behind.
+## Presentation only; rebuilt look on profile change.
 
 const RUNNERS := 4
 
@@ -11,7 +11,6 @@ var _camera := Camera3D.new()
 var _hero: PlayerVisual
 var _runners: Array[PlayerVisual] = []
 var _blobs := BlobShadows.new()
-var _ring: MeshInstance3D
 var _time: float = 0.0
 
 
@@ -65,8 +64,6 @@ func _process(delta: float) -> void:
 		_hero.update_from(null, idle, 1.0, _time)
 		_hero.position = Vector3(0.0, 0.12, 0.0)
 		_hero.rotation.y = sin(_time * 0.35) * 0.45
-	if _ring != null:
-		_ring.rotation.z = _time * 0.08
 	# Dressed bots lap the plaza behind the hero.
 	for i in _runners.size():
 		var dir := 1.0 if i % 2 == 0 else -1.0
@@ -104,19 +101,6 @@ func _mat(color: Color, glow: float = 0.0, alpha: float = 1.0) -> StandardMateri
 	return mat
 
 
-func _box(pos: Vector3, size: Vector3, color: Color, glow: float = 0.0,
-		alpha: float = 1.0) -> MeshInstance3D:
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = _mat(color, glow, alpha)
-	mi.position = pos
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
-	return mi
-
-
 func _build_city() -> void:
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
@@ -146,8 +130,36 @@ func _build_city() -> void:
 	gold.omni_range = 9.0
 	add_child(gold)
 
-	# Plaza floor and the hero's glowing podium.
-	_box(Vector3(0, -0.11, -4), Vector3(46, 0.2, 34), Color(0.1, 0.07, 0.2))
+	# Generated city art on a backdrop plane behind the hero, darkened a
+	# touch so the lobby UI stays readable over it. Sized to cover the
+	# camera frustum (fov 55 at z 7.2) on wide phone aspects.
+	var quad := QuadMesh.new()
+	quad.size = Vector2(68.0, 38.25)  # 16:9, matching the art
+	var art := MeshInstance3D.new()
+	art.mesh = quad
+	var art_mat := StandardMaterial3D.new()
+	art_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	art_mat.albedo_texture = Art.texture("res://ui/art/lobby_bg.b64")
+	art_mat.albedo_color = Color(0.82, 0.78, 0.92)
+	art.material_override = art_mat
+	art.position = Vector3(0.0, 8.0, -21.0)
+	art.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(art)
+
+	# Dark plaza disc under the podium so the hero and runners ground
+	# themselves over the art's platform instead of floating on it.
+	var disc := CylinderMesh.new()
+	disc.top_radius = 8.5
+	disc.bottom_radius = 8.5
+	disc.height = 0.1
+	disc.radial_segments = 40
+	var disc_mi := MeshInstance3D.new()
+	disc_mi.mesh = disc
+	disc_mi.material_override = _mat(Color(0.07, 0.05, 0.14), 0.0, 0.88)
+	disc_mi.position = Vector3(0.0, -0.06, -1.5)
+	add_child(disc_mi)
+
+	# The hero's glowing podium.
 	var podium := CylinderMesh.new()
 	podium.top_radius = 1.15
 	podium.bottom_radius = 1.35
@@ -169,66 +181,3 @@ func _build_city() -> void:
 	trim_mi.position = Vector3(0, 0.13, 0)
 	trim_mi.rotation.x = PI / 2.0
 	add_child(trim_mi)
-
-	# Towers: two rows of dark violet slabs with lit windows, taller and
-	# hazier at the back. Deterministic pseudo-random from the index.
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 1337
-	for row in 2:
-		var z := -11.0 - row * 7.0
-		for i in 13:
-			var x := -21.0 + i * 3.5 + rng.randf_range(-0.7, 0.7)
-			if absf(x) < 3.2 and row == 0:
-				continue  # keep the hero's backdrop open
-			var h := rng.randf_range(4.0, 10.0) + row * 4.0
-			var w := rng.randf_range(1.8, 3.0)
-			var tone := Color(0.09, 0.06, 0.18).lerp(Color(0.2, 0.13, 0.38), rng.randf())
-			_box(Vector3(x, h * 0.5, z + rng.randf_range(-1.0, 1.0)), Vector3(w, h, w), tone)
-			# Lit windows: a few emissive strips per tower.
-			for win in 4:
-				var wy := rng.randf_range(1.0, h - 0.6)
-				var wc: Color = [Color(0.62, 0.3, 1.0), Color(1.0, 0.75, 0.3),
-						Color(0.3, 0.85, 1.0)][rng.randi_range(0, 2)]
-				_box(Vector3(x + rng.randf_range(-w * 0.3, w * 0.3), wy, z + w * 0.51),
-						Vector3(0.22, 0.3, 0.03), wc, 1.8)
-			# Antenna beacon on the tallest.
-			if h > 11.0:
-				_box(Vector3(x, h + 0.5, z), Vector3(0.06, 1.0, 0.06), Color(0.3, 0.25, 0.5))
-				_box(Vector3(x, h + 1.05, z), Vector3(0.14, 0.14, 0.14), Color(1.0, 0.3, 0.4), 2.5)
-
-	# Central spire behind the hero, with the energy ring around it and a
-	# light waterfall pouring from its base.
-	_box(Vector3(0, 6.5, -16), Vector3(2.2, 13.0, 2.2), Color(0.13, 0.09, 0.28))
-	_box(Vector3(0, 13.8, -16), Vector3(0.5, 2.6, 0.5), Color(0.62, 0.3, 1.0), 2.0)
-	_box(Vector3(0, 8.0, -14.85), Vector3(0.35, 9.0, 0.06), Color(0.75, 0.45, 1.0), 2.4)
-	var ring := TorusMesh.new()
-	ring.inner_radius = 3.4
-	ring.outer_radius = 3.62
-	ring.rings = 48
-	ring.ring_segments = 8
-	_ring = MeshInstance3D.new()
-	_ring.mesh = ring
-	_ring.material_override = _mat(Color(0.62, 0.3, 1.0), 2.6)
-	_ring.position = Vector3(0, 10.5, -16)
-	add_child(_ring)
-	_box(Vector3(0, 2.2, -13.5), Vector3(1.6, 4.4, 0.08), Color(0.45, 0.75, 1.0), 0.0, 0.4)
-
-	# The big moon.
-	var moon := SphereMesh.new()
-	moon.radius = 3.4
-	moon.height = 6.8
-	moon.radial_segments = 28
-	moon.rings = 16
-	var moon_mi := MeshInstance3D.new()
-	moon_mi.mesh = moon
-	moon_mi.material_override = _mat(Color(0.92, 0.88, 1.0), 0.85)
-	moon_mi.position = Vector3(9.5, 11.5, -26)
-	add_child(moon_mi)
-	# Stars: tiny emissive points high up.
-	for i in 60:
-		_box(Vector3(rng.randf_range(-24.0, 24.0), rng.randf_range(8.0, 18.0), -27.0),
-				Vector3(0.07, 0.07, 0.07), Color(0.9, 0.9, 1.0), 1.6)
-	# Hover lights drifting over the city (static, glow does the work).
-	for i in 5:
-		_box(Vector3(-14.0 + i * 7.0, 6.5 + (i % 3), -13.0 - (i % 2) * 3.0),
-				Vector3(0.9, 0.16, 0.4), Color(0.3, 0.85, 1.0), 2.0)

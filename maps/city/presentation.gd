@@ -1,7 +1,8 @@
 extends Node3D
-## Visual half of War City (MX1): meshes, daylight and sky generated from
-## CityLayout in code — military sand/olive/concrete palette, no baked
-## lightmap and no external assets. Clients only.
+## Visual half of War City (MX1): meshes, sunset light and sky generated
+## from CityLayout in code — sand/olive/concrete under a violet dusk,
+## lit windows and neon rooflines, no baked lightmap, no external
+## assets. Clients only.
 
 const Kind := CityLayout.Kind
 
@@ -11,11 +12,11 @@ var _materials: Dictionary = {}
 func _ready() -> void:
 	var noise := _noise_texture()
 	_materials = {
-		Kind.FLOOR: _panel(Color(0.62, 0.55, 0.42), noise, 0.12),  # dusty sand
-		Kind.ROAD: _panel(Color(0.23, 0.23, 0.24), noise, 0.3),  # asphalt
+		Kind.FLOOR: _panel(Color(0.52, 0.44, 0.34), noise, 0.12),  # dusk sand
+		Kind.ROAD: _panel(Color(0.16, 0.15, 0.2), noise, 0.3),  # violet asphalt
 		Kind.WALL: _panel(Color(0.55, 0.5, 0.42), noise, 0.2),
-		Kind.BUILDING: _panel(Color(0.66, 0.6, 0.47), noise, 0.25),  # sand render
-		Kind.BUILDING_TALL: _panel(Color(0.58, 0.53, 0.44), noise, 0.2),
+		Kind.BUILDING: _panel(Color(0.58, 0.5, 0.4), noise, 0.25),  # sand render
+		Kind.BUILDING_TALL: _panel(Color(0.48, 0.42, 0.38), noise, 0.2),
 		Kind.ROOF: _panel(Color(0.4, 0.42, 0.38), noise, 0.3),  # concrete
 		Kind.RAMP: _panel(Color(0.45, 0.44, 0.4), noise, 0.3),
 		Kind.SANDBAG: _panel(Color(0.48, 0.44, 0.3), noise, 0.6),  # olive canvas
@@ -23,7 +24,7 @@ func _ready() -> void:
 		Kind.PILLAR: _panel(Color(0.35, 0.33, 0.3), noise, 0.3),
 		Kind.TOWER: _panel(Color(0.42, 0.4, 0.34), noise, 0.3),
 		Kind.TRIM: _emissive(Color(0.95, 0.75, 0.3), 1.2),  # MX1 gold
-		Kind.WINDOW: _panel(Color(0.1, 0.16, 0.22), noise, 0.1),
+		Kind.WINDOW: _emissive(Color(1.0, 0.72, 0.32), 0.9),  # lit amber windows
 	}
 	for b in CityLayout.boxes():
 		var mesh := BoxMesh.new()
@@ -36,7 +37,36 @@ func _ready() -> void:
 		if b[0] in [Kind.TRIM, Kind.WINDOW, Kind.ROAD]:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
+		if b[0] in [Kind.BUILDING_TALL, Kind.TOWER] and b[3] == Vector3.ZERO:
+			_neon_roofline(b[1], b[2])
 	_add_lighting()
+
+
+## Violet neon strips along a tall block's roof edge (visual only, one
+## thin emissive box per side, no shadow casting).
+func _neon_roofline(centre: Vector3, size: Vector3) -> void:
+	var mat := _emissive(Color(0.55, 0.3, 1.0), 1.6)
+	var y := centre.y + size.y * 0.5 - 0.06
+	for side in 4:
+		var along_x := side < 2
+		var strip := BoxMesh.new()
+		strip.size = Vector3(size.x + 0.08, 0.09, 0.09) if along_x \
+				else Vector3(0.09, 0.09, size.z + 0.08)
+		var mi := MeshInstance3D.new()
+		mi.mesh = strip
+		mi.material_override = mat
+		var off := Vector3.ZERO
+		if side == 0:
+			off.z = size.z * 0.5
+		elif side == 1:
+			off.z = -size.z * 0.5
+		elif side == 2:
+			off.x = size.x * 0.5
+		else:
+			off.x = -size.x * 0.5
+		mi.position = Vector3(centre.x, y, centre.z) + off
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
 
 
 func _panel(color: Color, noise: Texture2D, scale: float) -> StandardMaterial3D:
@@ -80,19 +110,20 @@ func _noise_texture() -> Texture2D:
 
 func _add_lighting() -> void:
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-52.0, -38.0, 0.0)
-	sun.light_energy = 1.25
-	sun.light_color = Color(1.0, 0.94, 0.84)
+	sun.rotation_degrees = Vector3(-38.0, -38.0, 0.0)
+	sun.light_energy = 1.35
+	sun.light_color = Color(1.0, 0.82, 0.62)
+	sun.shadow_blur = 1.6
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 110.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	add_child(sun)
 
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.25, 0.45, 0.72)
-	sky_mat.sky_horizon_color = Color(0.78, 0.74, 0.62)
-	sky_mat.ground_horizon_color = Color(0.66, 0.6, 0.48)
-	sky_mat.ground_bottom_color = Color(0.4, 0.36, 0.28)
+	sky_mat.sky_top_color = Color(0.16, 0.12, 0.42)
+	sky_mat.sky_horizon_color = Color(0.92, 0.55, 0.42)
+	sky_mat.ground_horizon_color = Color(0.45, 0.32, 0.34)
+	sky_mat.ground_bottom_color = Color(0.2, 0.14, 0.2)
 	sky_mat.sun_angle_max = 25.0
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
@@ -100,14 +131,14 @@ func _add_lighting() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.85
+	env.ambient_light_energy = 0.95
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
-	env.glow_intensity = 0.35
-	env.glow_bloom = 0.02
+	env.glow_intensity = 0.55
+	env.glow_bloom = 0.04
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.78, 0.72, 0.6)
-	env.fog_density = 0.0035
+	env.fog_light_color = Color(0.55, 0.38, 0.5)
+	env.fog_density = 0.004
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)

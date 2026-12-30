@@ -11,8 +11,7 @@ const LIST := {
 	"city": {
 		"name": "MAP_CITY",
 		"blurb": "MAP_CITY_BLURB",
-		# TODO(MX1): dedicated thumbnail; reuses Foundry's for now.
-		"thumb": "res://ui/maps/foundry.png",
+		"thumb": "res://ui/art/card_city.b64",
 		"gameplay": "res://maps/city/gameplay.tscn",
 		"presentation": "res://maps/city/presentation.tscn",
 		"exposure": 1.0,
@@ -20,8 +19,7 @@ const LIST := {
 	"village": {
 		"name": "MAP_VILLAGE",
 		"blurb": "MAP_VILLAGE_BLURB",
-		# TODO(MX1): dedicated thumbnail; reuses Foundry's for now.
-		"thumb": "res://ui/maps/foundry.png",
+		"thumb": "res://ui/art/card_village.b64",
 		"gameplay": "res://maps/village/gameplay.tscn",
 		"presentation": "res://maps/village/presentation.tscn",
 		"exposure": 1.0,

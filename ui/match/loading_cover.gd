@@ -123,7 +123,7 @@ func show_config(config: MatchConfig) -> void:
 	_blurb.visible = not _blurb.text.is_empty()
 	_mode.text = tr(GameMode.NAME_KEYS[clampi(config.game_mode, 0, GameMode.NAME_KEYS.size() - 1)]).to_upper()
 	var thumb: String = info.get("thumb", "")
-	_art.texture = load(thumb) if not thumb.is_empty() and ResourceLoader.exists(thumb) else null
+	_art.texture = Art.texture(thumb)
 
 
 ## `set_progress` fractions from here on fill the bar from `from` to `to`.

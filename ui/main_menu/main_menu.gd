@@ -249,6 +249,14 @@ func _build_home() -> void:
 	var event_box := VBoxContainer.new()
 	event_box.add_theme_constant_override("separation", 4)
 	event.add_child(event_box)
+	# Generated shadow-warrior banner over the event text.
+	var banner := TextureRect.new()
+	banner.texture = Art.texture("res://ui/art/event_shadow.b64")
+	banner.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	banner.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	banner.custom_minimum_size = Vector2(0, 118)
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	event_box.add_child(banner)
 	event_box.add_child(UiStyle.label("LOBBY_EVENT_TITLE", &"HeaderLabel"))
 	_event_label = UiStyle.label("LOBBY_EVENT_SUB", &"DimLabel")
 	_event_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -373,7 +381,7 @@ func _build_solo() -> void:
 		["LOBBY_MODE_ZOMBIE", "LOBBY_MODE_ZOMBIE_SUB", "waves", "village"],
 	]
 	for mc in mode_cards:
-		var thumb: Texture2D = load(Maps.LIST[mc[3]].thumb) \
+		var thumb: Texture2D = Art.texture(Maps.LIST[mc[3]].thumb) \
 				if Maps.has(mc[3]) and Maps.LIST[mc[3]].has("thumb") else null
 		var tile := MenuTile.make(mc[0], mc[1], "", thumb)
 		tile.custom_minimum_size = Vector2(220, 118)
@@ -389,7 +397,7 @@ func _build_solo() -> void:
 	maps.custom_minimum_size.y = 128
 	column.add_child(maps)
 	for id: String in Maps.PLAYABLE:
-		var tile := MenuTile.make(Maps.LIST[id].name, Maps.LIST[id].blurb, "", load(Maps.LIST[id].thumb))
+		var tile := MenuTile.make(Maps.LIST[id].name, Maps.LIST[id].blurb, "", Art.texture(Maps.LIST[id].thumb))
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.selected = id == c.map
 		tile.pressed.connect(_save_choice.bind("map", id))
@@ -843,7 +851,7 @@ func _game_row(kind: String, title: String, mode: String, map: String, players: 
 	var heading := title + ("  ·  %d/%d" % [players, max_players] if max_players > 0 else "")
 	var details := " · ".join(PackedStringArray([tr("MENU_TAG_LAN" if kind == "lan" else "MENU_TAG_ONLINE"),
 			tr("MENU_IN_LOBBY" if lobby else "MENU_IN_MATCH"), mode_name, map_name]))
-	var thumb: Texture2D = load(Maps.LIST[map].thumb) if Maps.has(map) and Maps.LIST[map].has("thumb") else null
+	var thumb: Texture2D = Art.texture(Maps.LIST[map].thumb) if Maps.has(map) and Maps.LIST[map].has("thumb") else null
 	var row := MenuTile.make(heading, details, kind, thumb)
 	row.set_meta("ui_key", heading + " · " + details)
 	row.accent = UiStyle.VIOLET if lobby else UiStyle.ACCENT
