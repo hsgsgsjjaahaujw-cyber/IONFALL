@@ -384,6 +384,8 @@ TIP_GRENADE,A frag grenade flushes enemies out of cover.,قنبلة الشظاي
 TIP_CTF,"In Capture the Flag, three captures win.",في أسر العلم، ثلاثة أسر تحسم الفوز.
 TIP_BOTS,Bots fill empty places. Pick their number and difficulty next to the map.,تملأ البوتات الأماكن الفارغة. اختر عددها وصعوبتها بجانب الخريطة.
 MAP_CITY,War City,مدينة الحرب
+MAP_DESERT,Desert Valley,وادي الرمال
+MAP_SNOW,Snow Base,القاعدة الجليدية
 MAP_CITY_BLURB,Streets · rooftops · watch towers,شوارع · أسطح · أبراج مراقبة
 MENU_COINS,Shadat: %d,الشدات: %d
 MENU_COINS_GIFT,Gift ready · Shadat: %d,هدية جاهزة · الشدات: %d

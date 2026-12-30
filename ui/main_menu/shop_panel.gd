@@ -66,6 +66,8 @@ func _init() -> void:
 	_claim.pressed.connect(_on_claim)
 	gift_box.add_child(_claim)
 
+	# Generated legendary-skins banner over the outfit cards.
+	column.add_child(Art.banner("res://ui/art/banner_skins.b64", 170))
 	column.add_child(UiStyle.label("SHOP_OUTFITS_TITLE", &"HeaderLabel"))
 	_grid = GridContainer.new()
 	_grid.columns = 3

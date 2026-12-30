@@ -24,6 +24,19 @@ static func texture(path: String) -> Texture2D:
 	return tex
 
 
+## A wide banner strip showing `path` art, cropped to fill `height`.
+static func banner(path: String, height: float) -> TextureRect:
+	var rect := TextureRect.new()
+	rect.texture = texture(path)
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	rect.custom_minimum_size = Vector2(0, height)
+	rect.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rect.clip_contents = true
+	return rect
+
+
 static func _decode(path: String) -> Texture2D:
 	if not FileAccess.file_exists(path):
 		push_warning("Art: missing " + path)

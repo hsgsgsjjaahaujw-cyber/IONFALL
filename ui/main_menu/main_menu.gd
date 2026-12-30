@@ -249,9 +249,10 @@ func _build_home() -> void:
 	var event_box := VBoxContainer.new()
 	event_box.add_theme_constant_override("separation", 4)
 	event.add_child(event_box)
-	# Generated shadow-warrior banner over the event text.
+	# War-city art over the event text — no fixed character in the
+	# lobby; the only hero shown is the player's own chosen suit.
 	var banner := TextureRect.new()
-	banner.texture = Art.texture("res://ui/art/event_shadow.b64")
+	banner.texture = Art.texture("res://ui/art/card_desert.b64")
 	banner.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	banner.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	banner.custom_minimum_size = Vector2(0, 118)
@@ -403,6 +404,14 @@ func _build_solo() -> void:
 		tile.pressed.connect(_save_choice.bind("map", id))
 		maps.add_child(tile)
 		_map_tiles.append(tile)
+	# Coming maps (desert valley, snow base): shown with their generated
+	# card art but disabled, so they cannot be picked or start a match yet.
+	for soon in [["MAP_DESERT", "res://ui/art/card_desert.b64"],
+			["MAP_SNOW", "res://ui/art/card_snow.b64"]]:
+		var tile := MenuTile.make(soon[0], "MENU_COMING_SOON", "", Art.texture(soon[1]))
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tile.disabled = true
+		maps.add_child(tile)
 	# Bots now; online later with its server (shown, disabled, explained).
 	var net_row := HBoxContainer.new()
 	net_row.add_theme_constant_override("separation", 12)

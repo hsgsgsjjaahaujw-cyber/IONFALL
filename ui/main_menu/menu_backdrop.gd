@@ -1,9 +1,12 @@
 extends Node3D
-## Main-menu backdrop (MX1): generated violet future-city art
-## (ui/art/lobby_bg.b64, decoded at runtime) on a backdrop plane, with the player's own
-## character standing hero-style in the middle wearing their saved
-## wardrobe look, and a few dressed bots running laps behind.
-## Presentation only; rebuilt look on profile change.
+## Main-menu backdrop (MX1): generated violet war-city art with NO
+## character in it (ui/art/lobby_bg.b64, decoded at runtime) on a
+## backdrop plane. The only hero on screen is the player's own 3D
+## character standing centre-stage on the podium wearing the suit and
+## wardrobe look they chose, rebuilt whenever the profile changes
+## (outfit/wardrobe/weapon picks all save through Profile.changed),
+## with a few dressed bots running laps behind.
+## Presentation only.
 
 const RUNNERS := 4
 
@@ -17,8 +20,10 @@ var _time: float = 0.0
 func _ready() -> void:
 	_build_city()
 	_camera.fov = 55.0
-	_camera.position = Vector3(0.0, 2.1, 7.2)
-	_camera.look_at(Vector3(0.0, 1.35, 0.0))
+	# Close enough that the player's chosen character reads big and
+	# clear in the middle of the lobby, city art behind them.
+	_camera.position = Vector3(0.0, 1.95, 5.9)
+	_camera.look_at(Vector3(0.0, 1.25, 0.0))
 	_camera.current = true
 	add_child(_camera)
 	_build_hero()
@@ -49,6 +54,7 @@ func _build_hero() -> void:
 			Profile.data.wardrobe())
 	_hero.hide_nameplate()
 	_hero.position = Vector3(0.0, 0.12, 0.0)
+	_hero.scale = Vector3.ONE * 1.15
 	_hero.rig.set_weapon(Loadouts.PRIMARIES[MatchConfig.profile_primary()].id)
 
 
@@ -129,6 +135,16 @@ func _build_city() -> void:
 	gold.light_energy = 1.2
 	gold.omni_range = 9.0
 	add_child(gold)
+	# Front spotlight so the player's suit/wardrobe colours read
+	# clearly against the dark city art.
+	var spot := SpotLight3D.new()
+	spot.position = Vector3(0.0, 3.4, 4.6)
+	spot.rotation_degrees = Vector3(-24.0, 0.0, 0.0)
+	spot.light_color = Color(1.0, 0.96, 1.0)
+	spot.light_energy = 2.4
+	spot.spot_range = 9.0
+	spot.spot_angle = 26.0
+	add_child(spot)
 
 	# Generated city art on a backdrop plane behind the hero, darkened a
 	# touch so the lobby UI stays readable over it. Sized to cover the

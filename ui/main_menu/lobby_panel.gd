@@ -119,6 +119,8 @@ class WeaponArt:
 
 
 func _build_weapons() -> void:
+	# Generated purple-rifle showcase banner over the gallery.
+	_column.add_child(Art.banner("res://ui/art/banner_weapon.b64", 170))
 	_column.add_child(UiStyle.label("LOBBY_WEAPONS_SUB", &"DimLabel"))
 	var balance := UiStyle.label("", &"HeaderLabel")
 	balance.text = tr("LOBBY_WEAPON_BALANCE") % Profile.data.coins()

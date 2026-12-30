@@ -30,7 +30,9 @@ func test_menu_art_exists() -> void:
 		assert_true(FileAccess.file_exists(thumb) or ResourceLoader.exists(thumb),
 				"%s thumb" % id)
 		assert_not_null(Art.texture(thumb), "%s thumb decodes" % id)
-	for path in ["res://ui/art/lobby_bg.b64", "res://ui/art/event_shadow.b64"]:
+	for path in ["res://ui/art/lobby_bg.b64", "res://ui/art/event_shadow.b64",
+			"res://ui/art/card_desert.b64", "res://ui/art/card_snow.b64",
+			"res://ui/art/banner_weapon.b64", "res://ui/art/banner_skins.b64"]:
 		assert_true(FileAccess.file_exists(path), path)
 		var tex := Art.texture(path)
 		assert_not_null(tex, path + " decodes")
