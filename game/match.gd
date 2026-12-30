@@ -1182,7 +1182,17 @@ func _visual_for(id: int, display_name: String, is_bot: bool, character: int, co
 		add_child(v)
 		# Premium suits (palette 16+: gold/crimson/violet/royal/scarlet)
 		# get the glowing shoulder beacon.
-		v.setup(display_name, is_bot, color, id, style, color_pick >= 16)
+		# Wardrobe: our saved look for us, a unique combination per bot
+		# (never the player's), a preset for other humans (their look is
+		# not sent over the wire yet).
+		var look: Dictionary
+		if is_bot:
+			look = Wardrobe.bot_look(id, Profile.data.wardrobe())
+		elif id == local_id():
+			look = Profile.data.wardrobe()
+		else:
+			look = Wardrobe.PRESETS[posmod(id, Wardrobe.PRESETS.size())].look
+		v.setup(display_name, is_bot, color, id, style, color_pick >= 16, look)
 		_visuals[id] = v
 	# Every frame, so a mid-match team rebalance recolours the marker at
 	# once: green ally, red enemy (FFA/elimination: all others red).

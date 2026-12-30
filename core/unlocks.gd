@@ -11,6 +11,10 @@ const CHARACTER_LEVELS := {"sentinel": 1, "vanguard": 2, "operative": 3, "spacer
 
 
 static func level() -> int:
+	# Trial (Wardrobe.TRIAL_UNLOCK_ALL): every character and colour is
+	# open to try; the schedule above is what re-locking restores.
+	if Wardrobe.TRIAL_UNLOCK_ALL:
+		return 99
 	return ProfileData.level_for(Profile.data.xp()).level
 
 

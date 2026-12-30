@@ -5,7 +5,7 @@ extends RefCounted
 ## split vs players / vs bots, XP and levels, and idempotent application of
 ## match results (each result id once; the last 200 ids are kept).
 
-const SCHEMA_VERSION := 4
+const SCHEMA_VERSION := 5
 const MAX_APPLIED_IDS := 200
 const TICK_RATE := 60  ## simulation ticks per second (sim/sim.gd), for time played
 
@@ -63,6 +63,12 @@ static func _migrate_2_to_3(d: Dictionary) -> Dictionary:
 	return d
 
 
+## v5 (MX1): the wardrobe look (Wardrobe: pieces, colours, neon).
+static func _migrate_4_to_5(d: Dictionary) -> Dictionary:
+	d["wardrobe"] = Wardrobe.default_look()
+	return d
+
+
 ## v4 (MX1): gems (was display-only, read via data.get in the inventory),
 ## unopened victory crates, and the adopted primary weapon id ("" = none,
 ## the Settings pick rules). A gems value already in the save is kept.
@@ -92,6 +98,7 @@ static func fresh() -> ProfileData:
 		"gems": 0,
 		"victory_crates": 0,
 		"primary_weapon": "",
+		"wardrobe": Wardrobe.default_look(),
 	}
 	return p
 
@@ -156,6 +163,8 @@ static func migrate(d: Dictionary) -> Dictionary:
 				d = _migrate_2_to_3(d)
 			3:
 				d = _migrate_3_to_4(d)
+			4:
+				d = _migrate_4_to_5(d)
 			_:
 				return {}
 		version += 1
@@ -200,6 +209,7 @@ func _normalize() -> void:
 	data.gems = maxi(int(data.get("gems", 0)), 0)
 	data.victory_crates = maxi(int(data.get("victory_crates", 0)), 0)
 	data.primary_weapon = str(data.get("primary_weapon", ""))
+	data.wardrobe = Wardrobe.normalize(data.get("wardrobe", {}))
 
 
 # --- Progress ---
@@ -389,7 +399,9 @@ func upgrade_weapon(id: String) -> bool:
 	if id.is_empty():
 		return false
 	var cost := weapon_upgrade_cost(id)
-	if cost < 0 or not spend_coins(cost):
+	# Trial (Wardrobe.TRIAL_UNLOCK_ALL): upgrades are free to try; the
+	# price above stays what re-locking will charge again.
+	if cost < 0 or (not Wardrobe.TRIAL_UNLOCK_ALL and not spend_coins(cost)):
 		return false
 	var upgrades: Dictionary = data.get("weapon_upgrades", {})
 	upgrades[id] = weapon_level(id) + 1
@@ -512,3 +524,15 @@ func set_primary_weapon(id: String) -> bool:
 		return false
 	data.primary_weapon = id
 	return true
+
+
+# --- Wardrobe look (MX1) ---
+
+## The player's clothing look (Wardrobe catalogue ids), always valid.
+func wardrobe() -> Dictionary:
+	return Wardrobe.normalize(data.get("wardrobe", {}))
+
+
+## Saves a look (validated through Wardrobe.normalize).
+func set_wardrobe(look: Dictionary) -> void:
+	data.wardrobe = Wardrobe.normalize(look)

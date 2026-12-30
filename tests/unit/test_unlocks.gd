@@ -24,8 +24,13 @@ func test_locked_picks_fall_back() -> void:
 	Profile.data = ProfileData.fresh()  # level 1
 	Settings.set_value("profile", "character", "operative")
 	Settings.set_value("profile", "color", 8)
-	assert_eq(MatchConfig.profile_character(), 0, "locked character: the default")
-	assert_eq(MatchConfig.profile_color(), 0, "locked colour: auto")
+	if Wardrobe.TRIAL_UNLOCK_ALL:
+		# Trial (phase 5): every character and colour is open to try.
+		assert_eq(MatchConfig.profile_character(), 2, "trial: character open")
+		assert_eq(MatchConfig.profile_color(), 8, "trial: colour open")
+	else:
+		assert_eq(MatchConfig.profile_character(), 0, "locked character: the default")
+		assert_eq(MatchConfig.profile_color(), 0, "locked colour: auto")
 	Profile.data.data = saved_data
 	Settings.set_value("profile", "character", saved_char)
 	Settings.set_value("profile", "color", saved_color)

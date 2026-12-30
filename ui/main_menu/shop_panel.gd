@@ -194,6 +194,10 @@ func _outfit_card(o: Dictionary, selected: String) -> Control:
 		b.disabled = true
 	elif owned:
 		b.text = tr("SHOP_WEAR")
+	elif Wardrobe.TRIAL_UNLOCK_ALL:
+		# Trial: everything wearable now; the price stays shown.
+		b.text = tr("SHOP_WEAR_TRIAL") % (tr("SHOP_PRICE_GEMS") % gem_price if gem_price > 0
+				else tr("SHOP_PRICE_COINS") % price)
 	elif gem_price > 0:
 		b.text = tr("SHOP_BUY_GEMS") % gem_price
 		b.disabled = Profile.data.gems() < gem_price

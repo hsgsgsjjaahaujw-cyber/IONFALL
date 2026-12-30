@@ -171,7 +171,8 @@ func _build_weapons() -> void:
 			button.disabled = true
 		else:
 			button.text = tr("LOBBY_WEAPON_UPGRADE") % cost
-			button.disabled = Profile.data.coins() < cost
+			# Trial: upgrades free (price still shown).
+			button.disabled = not Wardrobe.TRIAL_UNLOCK_ALL and Profile.data.coins() < cost
 			button.pressed.connect(_upgrade_weapon.bind(file))
 		upgrade_row.add_child(button)
 		# Adopt: choosable primaries only; the adopted weapon (M249 too) is

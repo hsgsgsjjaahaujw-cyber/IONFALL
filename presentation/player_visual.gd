@@ -83,7 +83,7 @@ const BODY_RADIUS := 1.2
 ## `p_style` the body (CharacterRig.STYLES), else `style`. `accessory`
 ## adds the premium suits' glowing shoulder beacon (one small mesh).
 func setup(display_name: String, is_bot: bool, p_color: Color, variant: int = 0, p_style: String = "",
-		accessory: bool = false) -> void:
+		accessory: bool = false, look: Dictionary = {}) -> void:
 	color = p_color
 	rig_style = p_style if not p_style.is_empty() else style
 	rig = CharacterRig.create(rig_style, variant)
@@ -125,6 +125,12 @@ func setup(display_name: String, is_bot: bool, p_color: Color, variant: int = 0,
 		beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		beacon.position = Vector3(0.38, 1.52, 0.0)
 		add_child(beacon)
+	# Wardrobe pieces over the rig (MX1): the player's saved look, or a
+	# bot's own combination. Empty look = bare rig (menu runners opt in).
+	if not look.is_empty():
+		var clothes := WardrobeVisual.new()
+		clothes.apply_look(look)
+		add_child(clothes)
 	RenderLayers.mark_dynamic(self)
 
 

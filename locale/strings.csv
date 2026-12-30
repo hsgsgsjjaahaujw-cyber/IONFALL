@@ -514,3 +514,90 @@ CRATE_REWARD_UPGRADE,%s upgraded to level %d free!,%s ترقّى للمستوى 
 LOBBY_ITEM_CRATES,Victory crates,صناديق انتصار
 LOBBY_WEAPON_ADOPT,Adopt as primary,اعتماد كسلاح أساسي
 LOBBY_WEAPON_ADOPTED,Adopted ✓,معتمد ✓
+MENU_GEMS,Gems: %d,الجواهر: %d
+LOBBY_HOME,Home,الرئيسية
+LOBBY_EVENTS,Events,الأحداث
+LOBBY_FRIENDS,Friends,الأصدقاء
+LOBBY_FRIENDS_SOON,"Friends come with the online server, soon.",الأصدقاء يأتون مع سيرفر الأونلاين قريبًا.
+LOBBY_EVENT_TITLE,Shadow Event,حدث الظلال
+LOBBY_EVENT_SUB,"Complete missions and open victory crates for skins, Shadat and gems.",أكمل المهام وافتح صناديق الانتصار لتحصل على سكنات وشدات وجواهر.
+LOBBY_DAILY_REWARDS,Daily rewards,المكافآت اليومية
+LOBBY_START_BATTLE,Start battle,ابدأ المعركة
+LOBBY_BATTLE_TITLE,Choose battle,اختيار وضع اللعب
+LOBBY_MODE_CLASSIC,Classic battle,معركة كلاسيكية
+LOBBY_MODE_CLASSIC_SUB,Free for all,الكل ضد الكل
+LOBBY_MODE_TEAM,Team fight,قتال الفرق
+LOBBY_MODE_TEAM_SUB,Your team vs theirs,فريقك ضد فريقهم
+LOBBY_MODE_ZOMBIE,Zombie battle,معركة الزومبي
+LOBBY_MODE_ZOMBIE_SUB,Survive the waves,اصمد أمام الموجات
+LOBBY_PLAY_BOTS,Play with bots,لعب مع البوتات
+LOBBY_PLAY_ONLINE,Play online,لعب أونلاين
+LOBBY_ONLINE_SOON,"Online comes later with its own server. For now, battle the bots.",الأونلاين يأتي لاحقًا بسيرفره الخاص. الآن قاتل البوتات.
+LOBBY_PLAYERS_COUNT,Players (bots),عدد اللاعبين (بوتات)
+LOBBY_START_GAME,Start game,بدء اللعبة
+SHOP_WEAR_TRIAL,Wear free (trial) · %s,البس مجانًا (تجربة) · %s
+SHOP_PRICE_COINS,%d Shadat,%d شدة
+SHOP_PRICE_GEMS,%d gems,%d جوهرة
+WARDROBE_TITLE,Wardrobe,تخصيص الملابس
+WARDROBE_TRIAL,Trial: everything is open,تجربة: كل شيء مفتوح
+WARDROBE_SETS,Ready sets,أطقم جاهزة
+WARDROBE_HEAD,Head,الرأس
+WARDROBE_TOP,Top,الملابس العلوية
+WARDROBE_PANTS,Pants,السروال
+WARDROBE_SHOES,Shoes,الحذاء
+WARDROBE_GLOVES,Gloves,القفازات
+WARDROBE_BACKPACK,Backpack,الحقيبة
+WARDROBE_NONE,None,بدون
+WARDROBE_HELMET,Warrior helmet,خوذة المحارب
+WARDROBE_MASK,Shadow mask,قناع الظل
+WARDROBE_HOOD,Hood,غطاء الرأس
+WARDROBE_CAP,Cap,قبعة
+WARDROBE_CROWN,Golden crown,التاج الذهبي
+WARDROBE_HORNS,Fire horns,قرون النار
+WARDROBE_JACKET,Battle jacket,جاكيت المعركة
+WARDROBE_ARMOR,Chest armor,درع الصدر
+WARDROBE_HOODIE,Modern hoodie,هودي عصري
+WARDROBE_COAT,Long coat,معطف طويل
+WARDROBE_SHIRT,MX1 shirt,قميص MX1
+WARDROBE_CAPE,Shadow cape,عباءة الظل
+WARDROBE_PANTS_TACTICAL,Tactical pants,سروال تكتيكي
+WARDROBE_PANTS_CAMO,Camo pants,سروال مموه
+WARDROBE_SHORTS,Combat shorts,شورت قتالي
+WARDROBE_PANTS_ARMORED,Armored pants,سروال مدرع
+WARDROBE_BOOTS,Military boots,أحذية عسكرية
+WARDROBE_SNEAKERS,Sneakers,أحذية رياضية
+WARDROBE_SHOES_HIGH,High boots,حذاء عالٍ
+WARDROBE_SHOES_NEON,Neon shoes,حذاء نيون
+WARDROBE_GLOVES_COMBAT,Combat gloves,قفازات قتالية
+WARDROBE_GLOVES_ARMORED,Armored gloves,قفازات مدرعة
+WARDROBE_GLOVES_NEON,Neon gloves,قفازات نيون
+WARDROBE_PACK,Battle pack,حقيبة قتال
+WARDROBE_JETPACK,Jetpack,حقيبة نفاثة
+WARDROBE_WINGS,Shadow wings,أجنحة الظل
+WARDROBE_TANK,Energy tank,خزان طاقة
+WARDROBE_MAIN_COLOR,Main colour,اللون الأساسي
+WARDROBE_ACCENT_COLOR,Detail colour,لون التفاصيل
+WARDROBE_NEON,Neon effect,تأثير النيون
+WARDROBE_NEON_NONE,No neon,بدون نيون
+WARDROBE_NEON_TRIM,Neon trim,حدود نيون
+WARDROBE_NEON_GLOW,Energy glow,تأثير طاقة
+WARDROBE_NEON_HALO,Halo,هالة مضيئة
+WARDROBE_PRICE,%d,%d
+WARDROBE_SET_SHADOW,Shadow Violet set,طقم الظل البنفسجي
+WARDROBE_SET_DESERT,Golden Desert set,طقم الصحراء الذهبي
+WARDROBE_SET_ICE,Ice Blue set,طقم الجليد الأزرق
+WARDROBE_SET_FIRE,Fire Red set,طقم النيران الحمراء
+WARDROBE_SET_FUTURE,Future White set,طقم المستقبل الأبيض
+WARDROBE_SET_SPACE,Space Black set,طقم الفضاء الأسود
+WARDROBE_COLOR_VIOLET,Violet,بنفسجي
+WARDROBE_COLOR_BLACK,Black,أسود
+WARDROBE_COLOR_GOLD,Gold,ذهبي
+WARDROBE_COLOR_RED,Red,أحمر
+WARDROBE_COLOR_BLUE,Blue,أزرق
+WARDROBE_COLOR_CYAN,Cyan,سماوي
+WARDROBE_COLOR_GREEN,Green,أخضر
+WARDROBE_COLOR_WHITE,White,أبيض
+WARDROBE_COLOR_PINK,Pink,وردي
+WARDROBE_COLOR_ORANGE,Orange,برتقالي
+WARDROBE_COLOR_OLIVE,Olive,زيتوني
+WARDROBE_COLOR_DESERT,Desert,صحراوي

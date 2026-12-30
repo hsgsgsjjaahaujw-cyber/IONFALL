@@ -118,7 +118,9 @@ func test_weapon_upgrades_buy_costs_and_max() -> void:
 	for level in range(2, ProfileData.WEAPON_UPGRADE_MAX_LEVEL + 1):
 		assert_true(p.upgrade_weapon("pulse_rifle"), "buy to level %d" % level)
 		assert_eq(p.weapon_level("pulse_rifle"), level)
-	assert_eq(coins_before - p.coins(), 200 + 400 + 700 + 1100, "total cost 1->5")
+	# Trial (Wardrobe.TRIAL_UNLOCK_ALL, phase 5): upgrades are free to try;
+	# the costs above are what re-locking will charge (200+400+700+1100).
+	assert_eq(coins_before - p.coins(), 0 if Wardrobe.TRIAL_UNLOCK_ALL else 2400, "total cost 1->5")
 	assert_eq(p.weapon_upgrade_cost("pulse_rifle"), -1, "max level has no next cost")
 	assert_false(p.upgrade_weapon("pulse_rifle"), "cannot buy past max")
 	assert_false(p.upgrade_weapon(""), "empty id rejected")
@@ -127,8 +129,16 @@ func test_weapon_upgrades_buy_costs_and_max() -> void:
 func test_weapon_upgrade_needs_coins_and_persists() -> void:
 	var p := ProfileData.fresh()  # STARTER_COINS only
 	assert_true(p.upgrade_weapon("flux_smg"), "200 of the starter 300")
-	assert_false(p.upgrade_weapon("flux_smg"), "next level costs 400 > 100 left")
-	assert_eq(p.weapon_level("flux_smg"), 2, "failed buy keeps the level")
+	if Wardrobe.TRIAL_UNLOCK_ALL:
+		# Trial: the next level is free too, coins untouched.
+		assert_true(p.upgrade_weapon("flux_smg"), "trial upgrade is free")
+		assert_eq(p.weapon_level("flux_smg"), 3)
+		assert_eq(p.coins(), ProfileData.STARTER_COINS, "trial spends nothing")
+		p = ProfileData.fresh()
+		assert_true(p.upgrade_weapon("flux_smg"))
+	else:
+		assert_false(p.upgrade_weapon("flux_smg"), "next level costs 400 > 100 left")
+	assert_eq(p.weapon_level("flux_smg"), 2, "level after one buy")
 	var parsed := ProfileData.from_text(p.to_text())
 	assert_eq(parsed.profile.weapon_level("flux_smg"), 2, "level survives save/load")
 	assert_eq(parsed.profile.weapon_level("rail_sniper"), 1, "other weapons stay base")

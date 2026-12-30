@@ -121,3 +121,12 @@ func _keep_corrupt() -> void:
 		if FileAccess.file_exists(p):
 			DirAccess.rename_absolute(p, p + ".corrupt-" + stamp)
 	Log.w("profile", "unreadable save kept as *.corrupt-%s; starting a new profile." % stamp)
+
+
+## Saves the wardrobe look (pieces/colours/neon) for lobby and matches.
+func set_wardrobe(look: Dictionary) -> bool:
+	if read_only:
+		return false
+	data.set_wardrobe(look)
+	save()
+	return true

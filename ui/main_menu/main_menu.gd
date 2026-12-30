@@ -58,6 +58,10 @@ var _online_error: String = ""
 var _listing: bool = false
 var _profile_panel := ProfilePanel.new()
 var _shop_panel := ShopPanel.new()
+var _wardrobe_panel := WardrobePanel.new()
+var _gems_label: Label
+var _event_label: Label
+var _mode_cards: Array[MenuTile] = []
 var _lobby_panels: Array = []
 var _coins_button: Button
 var _settings := SettingsMenu.new()
@@ -87,6 +91,8 @@ func _ready() -> void:
 	move_child(_version_label, -1)
 	add_child(_profile_panel)
 	add_child(_shop_panel)
+	add_child(_wardrobe_panel)
+	_wardrobe_panel.closed.connect(_update_player_card)
 	for kind in [LobbyPanel.Kind.WEAPONS, LobbyPanel.Kind.INVENTORY, LobbyPanel.Kind.PASS, LobbyPanel.Kind.MISSIONS]:
 		var panel := LobbyPanel.new(kind)
 		panel.closed.connect(_update_player_card)
@@ -159,20 +165,35 @@ func _page_root(page: int) -> VBoxContainer:
 
 
 func _build_home() -> void:
+	# MX1 lobby (phase 5, after the owner's reference): top bar with the
+	# player card and currencies, a side rail of screens, the hero
+	# character standing in the violet city (menu_backdrop), an event
+	# card, and one big "Start battle" button opening the battle screen.
 	var column := _page_root(Page.HOME)
-	# Top: player card, Settings, Quit.
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 10)
-	top.alignment = BoxContainer.ALIGNMENT_END
 	column.add_child(top)
+	var title := UiStyle.label("MENU_TITLE", &"TitleLabel")
+	title.name = "Title"
+	title.add_theme_font_size_override("font_size", 54)
+	title.add_theme_color_override("font_color", Color("f3eaff"))
+	top.add_child(title)
+	var title_spacer := Control.new()
+	title_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(title_spacer)
 	top.add_child(_player_card())
 	_coins_button = UiStyle.menu_button("", &"GhostButton")
-	_coins_button.custom_minimum_size = Vector2(210, 76)
+	_coins_button.custom_minimum_size = Vector2(230, 76)
 	_coins_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_coins_button.set_meta("ui_key", "SHOP_TITLE")
 	_coins_button.tooltip_text = "SHOP_TITLE"
 	_coins_button.pressed.connect(_shop_panel.open)
 	top.add_child(_coins_button)
+	_gems_label = UiStyle.label("", &"HeaderLabel", HORIZONTAL_ALIGNMENT_CENTER)
+	_gems_label.custom_minimum_size = Vector2(150, 76)
+	_gems_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_gems_label.add_theme_color_override("font_color", Color(0.45, 0.85, 1.0))
+	top.add_child(_gems_label)
 	var settings := MenuKit.icon_button("gear", "", _settings.open)
 	settings.set_meta("ui_key", "MENU_SETTINGS")
 	settings.tooltip_text = "MENU_SETTINGS"
@@ -180,35 +201,66 @@ func _build_home() -> void:
 	var quit := MenuKit.icon_button("power", "", get_tree().quit)
 	quit.set_meta("ui_key", "MENU_QUIT")
 	quit.tooltip_text = "MENU_QUIT"
-	# Browsers close the tab instead.
-	quit.visible = not Platform.is_web()
+	quit.visible = not Platform.is_web()  # browsers close the tab instead
 	top.add_child(quit)
 
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(spacer)
-	var title := UiStyle.label("MENU_TITLE", &"TitleLabel")
-	title.name = "Title"
-	title.add_theme_font_size_override("font_size", 112)
-	title.add_theme_color_override("font_color", Color("f3eaff"))
-	column.add_child(title)
-	var bar := ColorRect.new()
-	bar.name = "TitleBar"
-	bar.color = UiStyle.ACCENT
-	bar.custom_minimum_size = Vector2(120, 4)
-	bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	column.add_child(bar)
-	# The browser build is single player only: no LAN or internet play there.
-	var tagline := UiStyle.label("MENU_TAGLINE_WEB" if Platform.is_web() else "MENU_TAGLINE", &"DimLabel")
-	tagline.add_theme_font_size_override("font_size", 20)
-	column.add_child(tagline)
-	var gap := Control.new()
-	gap.custom_minimum_size.y = 18
-	column.add_child(gap)
-	# Errors, the profile warning, updates and the rejoin offer, just above the cards.
+	var body := HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 18)
+	column.add_child(body)
+	# Side rail: every lobby screen, like the reference.
+	var rail := VBoxContainer.new()
+	rail.add_theme_constant_override("separation", 7)
+	rail.alignment = BoxContainer.ALIGNMENT_CENTER
+	body.add_child(rail)
+	var rail_items := [
+		["LOBBY_HOME", func() -> void: pass, true],
+		["WARDROBE_TITLE", _wardrobe_panel.open, false],
+		["SHOP_TITLE", _shop_panel.open, false],
+		["LOBBY_PASS", func() -> void: _lobby_panels[2].open(), false],
+		["LOBBY_MISSIONS", func() -> void: _lobby_panels[3].open(), false],
+		["LOBBY_EVENTS", func() -> void: _lobby_panels[3].open(), false],
+		["LOBBY_WEAPONS", func() -> void: _lobby_panels[0].open(), false],
+		["LOBBY_INVENTORY", func() -> void: _lobby_panels[1].open(), false],
+		["LOBBY_FRIENDS", func() -> void: _show_status(tr("LOBBY_FRIENDS_SOON")), false],
+		["MENU_SETTINGS", _settings.open, false],
+	]
+	for item in rail_items:
+		var b := UiStyle.menu_button(item[0], &"PrimaryButton" if item[2] else &"GhostButton")
+		b.custom_minimum_size = Vector2(240, 48)
+		b.set_meta("ui_key", item[0])
+		b.pressed.connect(item[1])
+		rail.add_child(b)
+	# Centre stays open: the hero character stands there (backdrop).
+	var centre := Control.new()
+	centre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.add_child(centre)
+	# Right column: event card, daily rewards, notices, Start battle.
+	var side := VBoxContainer.new()
+	side.custom_minimum_size.x = 400
+	side.add_theme_constant_override("separation", 12)
+	side.alignment = BoxContainer.ALIGNMENT_END
+	body.add_child(side)
+	var event := PanelContainer.new()
+	event.theme_type_variation = &"CardPanel"
+	event.add_theme_stylebox_override("panel", UiStyle.panel(UiStyle.PANEL_LIGHT, UiStyle.VIOLET, 16))
+	side.add_child(event)
+	var event_box := VBoxContainer.new()
+	event_box.add_theme_constant_override("separation", 4)
+	event.add_child(event_box)
+	event_box.add_child(UiStyle.label("LOBBY_EVENT_TITLE", &"HeaderLabel"))
+	_event_label = UiStyle.label("LOBBY_EVENT_SUB", &"DimLabel")
+	_event_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	event_box.add_child(_event_label)
+	var daily := UiStyle.menu_button("LOBBY_DAILY_REWARDS", &"GhostButton")
+	daily.custom_minimum_size = Vector2(400, 56)
+	daily.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	daily.pressed.connect(_shop_panel.open)
+	side.add_child(daily)
 	_notices = VBoxContainer.new()
 	_notices.add_theme_constant_override("separation", 6)
-	column.add_child(_notices)
+	side.add_child(_notices)
 	_status = UiStyle.label("")
 	_status.add_theme_color_override("font_color", UiStyle.DANGER)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -220,85 +272,31 @@ func _build_home() -> void:
 	_notices.add_child(storage)
 	_update_notice = UpdateNotice.new()
 	_notices.add_child(_update_notice)
-
-	# MX1 lobby: side rail (missions/pass/shop/gifts/weapons/inventory),
-	# mode cards that set mode+map and start, and a big quick-play button.
-	var lobby := HBoxContainer.new()
-	lobby.add_theme_constant_override("separation", 16)
-	column.add_child(lobby)
-	var rail := VBoxContainer.new()
-	rail.add_theme_constant_override("separation", 8)
-	lobby.add_child(rail)
-	var rail_items := [
-		["LOBBY_MISSIONS", func() -> void: _lobby_panels[3].open()],
-		["LOBBY_PASS", func() -> void: _lobby_panels[2].open()],
-		["SHOP_TITLE", _shop_panel.open],
-		["LOBBY_GIFTS", _shop_panel.open],
-		["LOBBY_WEAPONS", func() -> void: _lobby_panels[0].open()],
-		["LOBBY_INVENTORY", func() -> void: _lobby_panels[1].open()],
-		["MENU_SETTINGS", _settings.open],
-	]
-	for item in rail_items:
-		var b := UiStyle.menu_button(item[0], &"GhostButton")
-		b.custom_minimum_size = Vector2(230, 46)
-		b.set_meta("ui_key", item[0])
-		b.pressed.connect(item[1])
-		rail.add_child(b)
-	var modes_box := VBoxContainer.new()
-	modes_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	modes_box.add_theme_constant_override("separation", 10)
-	lobby.add_child(modes_box)
-	modes_box.add_child(MenuKit.section("LOBBY_CHOOSE_MODE"))
-	var mode_row := HBoxContainer.new()
-	mode_row.add_theme_constant_override("separation", 12)
-	modes_box.add_child(mode_row)
-	var mode_cards := [
-		["LOBBY_MODE_TDM", "LOBBY_MODE_TDM_SUB", "tdm", "city"],
-		["LOBBY_MODE_ELIM", "LOBBY_MODE_ELIM_SUB", "elim", "village"],
-		["LOBBY_MODE_WAVES", "LOBBY_MODE_WAVES_SUB", "waves", "city"],
-		["LOBBY_MODE_FFA", "LOBBY_MODE_FFA_SUB", "ffa", "village"],
-	]
-	for mc in mode_cards:
-		var thumb: Texture2D = load(Maps.LIST[mc[3]].thumb) if Maps.has(mc[3]) and Maps.LIST[mc[3]].has("thumb") else null
-		var tile := MenuTile.make(mc[0], mc[1], "", thumb)
-		tile.custom_minimum_size = Vector2(200, 130)
-		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var mode_id: String = mc[2]
-		var map_id: String = mc[3]
-		tile.pressed.connect(func() -> void:
-			Settings.set_value("profile", "mode", mode_id)
-			if Maps.has(map_id):
-				Settings.set_value("profile", "map", map_id)
-			Settings.save_settings()
-			_start_solo())
-		mode_row.add_child(tile)
-	var quick := UiStyle.menu_button("LOBBY_QUICK_START", &"PrimaryButton")
-	quick.custom_minimum_size = Vector2(420, 68)
-	quick.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	quick.set_meta("ui_key", "LOBBY_QUICK_START")
-	quick.pressed.connect(_start_solo)
-	modes_box.add_child(quick)
-
-	var cards := HBoxContainer.new()
-	cards.name = "Cards"
-	cards.add_theme_constant_override("separation", 18)
-	cards.custom_minimum_size.y = 220 if Platform.is_mobile() else CARD_DESKTOP.y
-	column.add_child(cards)
-	var solo := _card(cards, "MENU_SINGLE_PLAYER", "MENU_SINGLE_PLAYER_SUB", "solo", _show.bind(Page.SOLO))
-	_opener[Page.SOLO] = solo
-	_first[Page.HOME] = solo
-	# Web builds can't host (PLAN §3.20); they join a native host that also
-	# serves browsers over WebSocket.
+	var start := UiStyle.menu_button("LOBBY_START_BATTLE", &"PrimaryButton")
+	start.custom_minimum_size = Vector2(400, 84)
+	start.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	start.add_theme_font_size_override("font_size", 34)
+	start.set_meta("ui_key", "LOBBY_START_BATTLE")
+	start.pressed.connect(_show.bind(Page.SOLO))
+	side.add_child(start)
+	_opener[Page.SOLO] = start
+	_first[Page.HOME] = start
+	# Host/join stay reachable for LAN play; online comes with its server.
+	var net_row := HBoxContainer.new()
+	net_row.add_theme_constant_override("separation", 10)
+	side.add_child(net_row)
 	if not Platform.is_web():
-		# Internet play (decision 0005) only where the EOS backend is
-		# available; elsewhere Host opens a LAN lobby directly.
-		var host := _card(cards, "MENU_HOST", "MENU_HOST_SUB" if Online.available() else "MENU_HOST_LAN_SUB",
-				"host", _show.bind(Page.HOST) if Online.available() else _host_lobby.bind(false))
-		host.accent = UiStyle.VIOLET
+		var host := UiStyle.menu_button("MENU_HOST", &"GhostButton")
+		host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		host.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		host.pressed.connect(_show.bind(Page.HOST) if Online.available() else _host_lobby.bind(false))
+		net_row.add_child(host)
 		_opener[Page.HOST] = host
-	var join := _card(cards, "MENU_JOIN", "MENU_JOIN_SUB_WEB" if Platform.is_web() else "MENU_JOIN_SUB", "join",
-			_show.bind(Page.JOIN))
-	join.accent = UiStyle.ACCENT
+	var join := UiStyle.menu_button("MENU_JOIN", &"GhostButton")
+	join.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	join.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	join.pressed.connect(_show.bind(Page.JOIN))
+	net_row.add_child(join)
 	_opener[Page.JOIN] = join
 
 
@@ -357,13 +355,38 @@ func _player_card() -> Button:
 
 
 func _build_solo() -> void:
+	# Battle screen (phase 5): mode cards, map cards, bots-or-online
+	# choice, player count and the big start button. Online is shown but
+	# disabled until its server exists; host/join (LAN) stay under it.
 	var column := _page_root(Page.SOLO)
-	column.add_child(MenuKit.header("MENU_SINGLE_PLAYER", "MENU_BACK", _go_back))
+	column.add_theme_constant_override("separation", 10)
+	column.add_child(MenuKit.header("LOBBY_BATTLE_TITLE", "MENU_BACK", _go_back))
 	var c := MatchConfig.make(MatchConfig.Mode.OFFLINE, "", MatchConfig.profile_bots())
+	column.add_child(MenuKit.section("MENU_SECTION_MODE"))
+	var mode_row := HBoxContainer.new()
+	mode_row.add_theme_constant_override("separation", 12)
+	column.add_child(mode_row)
+	var mode_cards := [
+		["LOBBY_MODE_CLASSIC", "LOBBY_MODE_CLASSIC_SUB", "ffa", "city"],
+		["LOBBY_MODE_TEAM", "LOBBY_MODE_TEAM_SUB", "tdm", "city"],
+		["LOBBY_MODE_ELIM", "LOBBY_MODE_ELIM_SUB", "elim", "village"],
+		["LOBBY_MODE_ZOMBIE", "LOBBY_MODE_ZOMBIE_SUB", "waves", "village"],
+	]
+	for mc in mode_cards:
+		var thumb: Texture2D = load(Maps.LIST[mc[3]].thumb) \
+				if Maps.has(mc[3]) and Maps.LIST[mc[3]].has("thumb") else null
+		var tile := MenuTile.make(mc[0], mc[1], "", thumb)
+		tile.custom_minimum_size = Vector2(220, 118)
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tile.set_meta("mode_id", mc[2])
+		var mode_id: String = mc[2]
+		tile.pressed.connect(func() -> void: _save_choice("mode", mode_id))
+		mode_row.add_child(tile)
+		_mode_cards.append(tile)
 	column.add_child(MenuKit.section("MENU_SECTION_MAP"))
 	var maps := HBoxContainer.new()
-	maps.add_theme_constant_override("separation", 18)
-	maps.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	maps.add_theme_constant_override("separation", 12)
+	maps.custom_minimum_size.y = 128
 	column.add_child(maps)
 	for id: String in Maps.PLAYABLE:
 		var tile := MenuTile.make(Maps.LIST[id].name, Maps.LIST[id].blurb, "", load(Maps.LIST[id].thumb))
@@ -372,8 +395,25 @@ func _build_solo() -> void:
 		tile.pressed.connect(_save_choice.bind("map", id))
 		maps.add_child(tile)
 		_map_tiles.append(tile)
+	# Bots now; online later with its server (shown, disabled, explained).
+	var net_row := HBoxContainer.new()
+	net_row.add_theme_constant_override("separation", 12)
+	column.add_child(net_row)
+	var bots_btn := UiStyle.menu_button("LOBBY_PLAY_BOTS", &"PrimaryButton")
+	bots_btn.custom_minimum_size = Vector2(300, 58)
+	bots_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	net_row.add_child(bots_btn)
+	var online_btn := UiStyle.menu_button("LOBBY_PLAY_ONLINE", &"GhostButton")
+	online_btn.custom_minimum_size = Vector2(300, 58)
+	online_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	online_btn.disabled = true
+	net_row.add_child(online_btn)
+	var online_note := UiStyle.label("LOBBY_ONLINE_SOON", &"DimLabel")
+	online_note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	online_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	net_row.add_child(online_note)
 	var options := HBoxContainer.new()
-	options.add_theme_constant_override("separation", 40)
+	options.add_theme_constant_override("separation", 32)
 	column.add_child(options)
 	_mode_chips = _option(options, "MENU_SECTION_MODE", GameMode.CHIP_KEYS, c.game_mode,
 			func(i: int) -> void: _save_choice("mode", GameMode.IDS[i]))
@@ -381,30 +421,32 @@ func _build_solo() -> void:
 			LobbySession.DURATIONS.find(c.minutes),
 			func(i: int) -> void: _save_choice("minutes", LobbySession.DURATIONS[i]))
 	var bot_options := HBoxContainer.new()
-	bot_options.add_theme_constant_override("separation", 40)
+	bot_options.add_theme_constant_override("separation", 32)
 	column.add_child(bot_options)
-	_bot_stepper = _stepper(bot_options, "MENU_SECTION_BOTS", Stepper.new(1, c.max_bots(), c.clamp_bots(c.bots, false)),
+	_bot_stepper = _stepper(bot_options, "LOBBY_PLAYERS_COUNT",
+			Stepper.new(1, c.max_bots(), c.clamp_bots(c.bots, false)),
 			func(n: int) -> void: _save_choice("bots", n))
 	_difficulty_chips = _option(bot_options, "MENU_SECTION_BOT_DIFFICULTY", MenuKit.difficulty_labels(),
 			c.bot_difficulty, func(i: int) -> void: _save_choice("bot_difficulty", BotBrain.DIFFICULTY_IDS[i]))
 	_ff_chips = _option(bot_options, "MENU_SECTION_FRIENDLY_FIRE", ["MENU_OFF", "MENU_ON"], 1 if c.friendly_fire else 0,
 			func(i: int) -> void: _save_choice("friendly_fire", i == 1))
 	var bottom := HBoxContainer.new()
+	bottom.add_theme_constant_override("separation", 14)
 	column.add_child(bottom)
 	var hint := UiStyle.label("", &"DimLabel")
 	_solo_hint = hint
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	bottom.add_child(hint)
-	# Spectator mode: the same match with bots only, watched from their eyes.
 	var watch := UiStyle.menu_button("MENU_WATCH", &"GhostButton")
-	watch.custom_minimum_size = Vector2(220, 64)
+	watch.custom_minimum_size = Vector2(220, 68)
 	watch.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	watch.pressed.connect(_start_solo.bind(true))
 	bottom.add_child(watch)
-	var start := UiStyle.menu_button("MENU_START", &"PrimaryButton")
-	start.custom_minimum_size = Vector2(320, 64)
+	var start := UiStyle.menu_button("LOBBY_START_GAME", &"PrimaryButton")
+	start.custom_minimum_size = Vector2(360, 68)
 	start.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	start.add_theme_font_size_override("font_size", 30)
 	start.pressed.connect(_start_solo)
 	bottom.add_child(start)
 	_first[Page.SOLO] = start
@@ -598,20 +640,11 @@ func _make_quit_panel() -> Control:
 func _animate_in() -> void:
 	var home: Control = _pages[Page.HOME]
 	var title: Control = home.find_child("Title", true, false)
-	var bar: Control = home.find_child("TitleBar", true, false)
-	var cards: Control = home.find_child("Cards", true, false)
 	var tween := create_tween().set_parallel().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	title.modulate.a = 0.0
 	tween.tween_property(title, "modulate:a", 1.0, 0.5)
 	tween.tween_method(func(v: float) -> void: home.add_theme_constant_override("margin_left", roundi(v)),
 			MARGIN.x - 40.0, MARGIN.x, 0.6)
-	bar.custom_minimum_size.x = 0.0
-	tween.tween_property(bar, "custom_minimum_size:x", 120.0, 0.7).set_delay(0.2)
-	var i := 0
-	for card: Control in cards.get_children():
-		card.modulate.a = 0.0
-		tween.tween_property(card, "modulate:a", 1.0, 0.4).set_delay(0.15 + i * 0.08)
-		i += 1
 
 
 func _show_status(text: String) -> void:
@@ -630,6 +663,8 @@ func _update_player_card() -> void:
 	_xp_bar.max_value = lv.needed
 	_xp_bar.value = lv.into
 	_xp_label.text = tr("MENU_XP_PROGRESS") % [lv.level, lv.into, lv.needed]
+	if _gems_label != null:
+		_gems_label.text = tr("MENU_GEMS") % Profile.data.gems()
 	if _coins_button != null:
 		var claim_day := Profile.data.daily_claim_day(Time.get_date_string_from_system())
 		_coins_button.text = tr("MENU_COINS_GIFT") % Profile.data.coins() if claim_day > 0 \
@@ -654,6 +689,8 @@ func _update_solo() -> void:
 	for i in _map_tiles.size():
 		_map_tiles[i].selected = Maps.PLAYABLE[i] == c.map
 	MenuKit.select_chip(_mode_chips, c.game_mode)
+	for tile in _mode_cards:
+		tile.selected = str(tile.get_meta("mode_id")) == GameMode.IDS[c.game_mode]
 	var bots := c.clamp_bots(c.bots, false)
 	if c.game_mode == GameMode.WAVES:
 		_solo_hint.text = tr("MENU_SOLO_HINT_WAVES")

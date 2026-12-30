@@ -61,8 +61,11 @@ static func selected() -> Dictionary:
 ## colour pick at the suit. Returns whether it took.
 static func wear(id: String) -> bool:
 	var outfit := by_id(id)
-	if outfit.is_empty() or not Profile.buy_and_select_outfit(id, int(outfit.price),
-			int(outfit.get("gems", 0))):
+	# Trial (Wardrobe.TRIAL_UNLOCK_ALL): wearing is free and registers the
+	# suit as owned; prices stay in the catalogue for re-locking later.
+	var price := 0 if Wardrobe.TRIAL_UNLOCK_ALL else int(outfit.get("price", 0))
+	var gems := 0 if Wardrobe.TRIAL_UNLOCK_ALL else int(outfit.get("gems", 0))
+	if outfit.is_empty() or not Profile.buy_and_select_outfit(id, price, gems):
 		return false
 	Settings.set_value("profile", "color", int(outfit.palette))
 	Settings.save_settings()
