@@ -57,8 +57,8 @@ static func boxes() -> Array:
 		out.append([Kind.CRATE, Vector3(29.5 * s, 0.6, 5.5), Vector3(1.2, 1.2, 1.2), Vector3.ZERO])
 		out.append([Kind.CRATE, Vector3(29.5 * s, 0.6, -5.5), Vector3(1.2, 1.2, 1.2), Vector3.ZERO])
 		# Avenue trenches and crate stacks.
-		out.append([Kind.SANDBAG, Vector3(17 * s, 0.55, 2.6), Vector3(4.5, 1.1, 0.8), Vector3.ZERO])
-		out.append([Kind.SANDBAG, Vector3(17 * s, 0.55, -2.6), Vector3(4.5, 1.1, 0.8), Vector3.ZERO])
+		out.append([Kind.SANDBAG, Vector3(18.5 * s, 0.55, 2.6), Vector3(4.5, 1.1, 0.8), Vector3.ZERO])
+		out.append([Kind.SANDBAG, Vector3(18.5 * s, 0.55, -2.6), Vector3(4.5, 1.1, 0.8), Vector3.ZERO])
 		out.append([Kind.CRATE, Vector3(20 * s, 0.6, 0), Vector3(1.2, 1.2, 1.2), Vector3.ZERO])
 		out.append([Kind.CRATE, Vector3(20 * s, 1.8, 0), Vector3(1.2, 1.2, 1.2), Vector3.ZERO])
 		out.append([Kind.SANDBAG, Vector3(2.6, 0.55, 17 * s), Vector3(0.8, 1.1, 4.5), Vector3.ZERO])
@@ -88,8 +88,11 @@ static func _quadrant(out: Array, sx: float, sz: float) -> void:
 	out.append([Kind.SANDBAG, Vector3(bx, ROOF + 0.65, bz + 3.4 * sz), Vector3(7, 0.9, 0.4), Vector3.ZERO])
 	out.append([Kind.CRATE, Vector3(bx - 2.2 * sx, ROOF + 0.8, bz + 2.2 * sz),
 			Vector3(1.2, 1.2, 1.2), Vector3.ZERO])
-	# Roof ramp: foot on the street south/north of the block, top at its face.
-	out.append([Kind.RAMP, Vector3(bx, 1.776, (8.5 - RAMP_SHIFT) * sz), Vector3(3, 0.5, 8.944),
+	# Roof ramp: foot on the street south/north of the block, top at its
+	# face. Offset toward the outer corner so its inner side is clear of
+	# the watch-tower ramp: jumping on from that side must not start
+	# underneath the tower ramp.
+	out.append([Kind.RAMP, Vector3(bx + 1.5 * sx, 1.776, (8.5 - RAMP_SHIFT) * sz), Vector3(3, 0.5, 8.944),
 			Vector3(-SLOPE * sz, 0, 0)])
 	# Windows and a door on the avenue-facing facade (visual only).
 	for w in [-2.2, 0.0, 2.2]:

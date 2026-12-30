@@ -47,7 +47,8 @@ func test_v2_layouts_with_removed_buttons_are_replaced() -> void:
 	# MX1 brought the explicit Reload button back (user request: a clear
 	# reload button, not only tapping the ammo counter), so a stale v2
 	# layout is replaced by defaults that include reload at its new spot.
-	assert_eq(l.reload, [0.5, 0.115, 1.0], "reload returns at its default")
+	assert_eq(l.reload, [TouchControls.DEFAULT_BUTTONS[5].pos.x, TouchControls.DEFAULT_BUTTONS[5].pos.y, 1.0],
+		"reload returns at its default")
 
 
 func test_scope_button_toggles_aim() -> void:
