@@ -230,8 +230,18 @@ def optimize(src,dst):
         skins.append(ns)
     anims=[]
     for a in g['animations']:
-        na={"name":a['name'],"channels":a['channels'],"samplers":[]}
-        for s in a['samplers']:
+        # Morph targets are dropped with the primitives above, so
+        # "weights" channels must go too — Godot errors on them
+        # ("Animation tried to animate weights, but mesh has no
+        # weights") and GUT fails the load tests.
+        keep=[c for c in a['channels'] if c['target']['path']!='weights']
+        used=sorted({c['sampler'] for c in keep})
+        remap={old:i for i,old in enumerate(used)}
+        channels=[{"sampler":remap[c['sampler']],"target":c['target']}
+                  for c in keep]
+        na={"name":a['name'],"channels":channels,"samplers":[]}
+        for i in used:
+            s=a['samplers'][i]
             na['samplers'].append({"input":copy_accessor(s['input']),
                                    "output":copy_accessor(s['output']),
                                    "interpolation":s.get('interpolation','LINEAR')})
