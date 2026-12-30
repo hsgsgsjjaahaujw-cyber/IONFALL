@@ -199,8 +199,8 @@ func _pick_character(index: int) -> void:
 
 func _pick_primary(index: int) -> void:
 	_primary = index
-	Settings.set_value("profile", "primary", _primary)
-	Settings.save_settings()
+	# Same adoption the weapons screen's button does, so both agree.
+	Profile.set_primary_weapon(String(Loadouts.PRIMARIES[_primary].id))
 	_refresh()
 
 

@@ -5,7 +5,7 @@ extends RefCounted
 ## split vs players / vs bots, XP and levels, and idempotent application of
 ## match results (each result id once; the last 200 ids are kept).
 
-const SCHEMA_VERSION := 2
+const SCHEMA_VERSION := 4
 const MAX_APPLIED_IDS := 200
 const TICK_RATE := 60  ## simulation ticks per second (sim/sim.gd), for time played
 
@@ -20,6 +20,28 @@ const XP_COMPLETE := 30
 const DAILY_REWARDS := [50, 75, 100, 150, 200, 300, 500]
 const STARTER_COINS := 300  ## welcome gift so the outfit shop is reachable
 
+## Weapon upgrades (MX1): every weapon has a level 1-5 bought with Shadat
+## in the weapons screen. Each level above 1 adds damage and magazine size
+## (see weapon_damage_multiplier / weapon_mag_bonus). Applied in offline
+## matches only for now (game/match.gd); online play ignores them so a
+## bought level is never a silent advantage against other players.
+const WEAPON_UPGRADE_MAX_LEVEL := 5
+## Shadat to go from level N to N + 1, indexed by N - 1 (levels 1->2 .. 4->5).
+const WEAPON_UPGRADE_COSTS := [200, 400, 700, 1100]
+const WEAPON_DAMAGE_PER_LEVEL := 0.06  ## +6% damage per level above 1
+const WEAPON_MAG_PER_LEVEL := 0.08  ## +8% magazine (rounded) per level above 1
+
+## Victory crates + gems (MX1): winning a completed match grants one crate
+## (in apply_results, so the result id makes it once per win). Opening one
+## pays a weighted random reward (open_victory_crate): Shadat, gems, an
+## unowned outfit, or a free weapon upgrade level. Gems are spent on extra
+## crates and on gem-priced legendary outfits (Outfits.CATALOG "gems").
+const CRATE_GEM_PRICE := 30  ## gems for one extra crate
+const CRATE_WEIGHT_COINS := 40
+const CRATE_WEIGHT_GEMS := 25
+const CRATE_WEIGHT_OUTFIT := 15
+const CRATE_WEIGHT_UPGRADE := 20
+
 ## Migrations: version N -> N + 1, dispatched in migrate() (a const table of
 ## function references is not a constant expression and breaks the script).
 ## Add one function per schema change and a fixture in
@@ -32,6 +54,22 @@ static func _migrate_1_to_2(d: Dictionary) -> Dictionary:
 	d["daily"] = {"last_day": "", "streak": 0}
 	d["outfits_owned"] = []
 	d["outfit"] = ""
+	return d
+
+
+## v3 (MX1): per-weapon upgrade levels, weapon id -> level 2-5 (absent = 1).
+static func _migrate_2_to_3(d: Dictionary) -> Dictionary:
+	d["weapon_upgrades"] = {}
+	return d
+
+
+## v4 (MX1): gems (was display-only, read via data.get in the inventory),
+## unopened victory crates, and the adopted primary weapon id ("" = none,
+## the Settings pick rules). A gems value already in the save is kept.
+static func _migrate_3_to_4(d: Dictionary) -> Dictionary:
+	d["gems"] = maxi(int(d.get("gems", 0)), 0)
+	d["victory_crates"] = 0
+	d["primary_weapon"] = ""
 	return d
 
 var data: Dictionary = {}
@@ -50,6 +88,10 @@ static func fresh() -> ProfileData:
 		"daily": {"last_day": "", "streak": 0},
 		"outfits_owned": [],
 		"outfit": "",
+		"weapon_upgrades": {},
+		"gems": 0,
+		"victory_crates": 0,
+		"primary_weapon": "",
 	}
 	return p
 
@@ -110,6 +152,10 @@ static func migrate(d: Dictionary) -> Dictionary:
 		match version:
 			1:
 				d = _migrate_1_to_2(d)
+			2:
+				d = _migrate_2_to_3(d)
+			3:
+				d = _migrate_3_to_4(d)
 			_:
 				return {}
 		version += 1
@@ -143,6 +189,17 @@ func _normalize() -> void:
 			"streak": clampi(int(daily.get("streak", 0)), 0, DAILY_REWARDS.size())}
 	data.outfits_owned = Array(data.get("outfits_owned", []))
 	data.outfit = str(data.get("outfit", ""))
+	var upgrades: Dictionary = data.get("weapon_upgrades", {}) \
+			if data.get("weapon_upgrades", {}) is Dictionary else {}
+	var clean_upgrades := {}
+	for id in upgrades:
+		var level := clampi(int(upgrades[id]), 1, WEAPON_UPGRADE_MAX_LEVEL)
+		if level > 1 and not str(id).is_empty():
+			clean_upgrades[str(id)] = level
+	data.weapon_upgrades = clean_upgrades
+	data.gems = maxi(int(data.get("gems", 0)), 0)
+	data.victory_crates = maxi(int(data.get("victory_crates", 0)), 0)
+	data.primary_weapon = str(data.get("primary_weapon", ""))
 
 
 # --- Progress ---
@@ -211,6 +268,10 @@ func apply_results(results: Dictionary, player_id: int, completed: bool = true, 
 	if completed:
 		s.matches += 1
 		s.wins += 1 if won else 0
+		if won:
+			# One victory crate per win; the applied-result id above makes
+			# re-applying the same results grant nothing twice.
+			data.victory_crates = victory_crates() + 1
 	else:
 		s.matches_incomplete += 1
 	for w in row.weapon_kills:
@@ -277,12 +338,16 @@ func owns_outfit(id: String) -> bool:
 	return id.is_empty() or Array(data.get("outfits_owned", [])).has(id)
 
 
-## Buys an outfit for `price` coins (free outfits just register). Returns
-## whether the player owns it afterwards.
-func buy_outfit(id: String, price: int) -> bool:
+## Buys an outfit for `price` coins, or for `gem_price` gems when that is
+## positive (legendary suits; free outfits just register). Returns whether
+## the player owns it afterwards.
+func buy_outfit(id: String, price: int, gem_price: int = 0) -> bool:
 	if owns_outfit(id):
 		return true
-	if not spend_coins(price):
+	if gem_price > 0:
+		if not spend_gems(gem_price):
+			return false
+	elif not spend_coins(price):
 		return false
 	var owned: Array = data.outfits_owned
 	owned.append(id)
@@ -299,4 +364,151 @@ func select_outfit(id: String) -> bool:
 	if not owns_outfit(id):
 		return false
 	data.outfit = id
+	return true
+
+
+# --- Weapon upgrades (MX1) ---
+
+## The upgrade level of weapon `id`, 1 (base) to WEAPON_UPGRADE_MAX_LEVEL.
+func weapon_level(id: String) -> int:
+	var upgrades: Dictionary = data.get("weapon_upgrades", {})
+	return clampi(int(upgrades.get(id, 1)), 1, WEAPON_UPGRADE_MAX_LEVEL)
+
+
+## Shadat for the next level of `id`, or -1 when already at the max level.
+func weapon_upgrade_cost(id: String) -> int:
+	var level := weapon_level(id)
+	if level >= WEAPON_UPGRADE_MAX_LEVEL:
+		return -1
+	return WEAPON_UPGRADE_COSTS[level - 1]
+
+
+## Buys the next level of `id` with Shadat. Returns whether it went through
+## (false: max level, unknown/empty id, or not enough coins).
+func upgrade_weapon(id: String) -> bool:
+	if id.is_empty():
+		return false
+	var cost := weapon_upgrade_cost(id)
+	if cost < 0 or not spend_coins(cost):
+		return false
+	var upgrades: Dictionary = data.get("weapon_upgrades", {})
+	upgrades[id] = weapon_level(id) + 1
+	data.weapon_upgrades = upgrades
+	return true
+
+
+## Damage multiplier for an upgrade `level`: 1.0 at level 1, +6% per level
+## above it (level 5 = 1.24).
+static func weapon_damage_multiplier(level: int) -> float:
+	return 1.0 + WEAPON_DAMAGE_PER_LEVEL * float(clampi(level, 1, WEAPON_UPGRADE_MAX_LEVEL) - 1)
+
+
+## Extra magazine rounds for a weapon whose base magazine is `base_mag` at
+## upgrade `level`: +8% of the base per level above 1, rounded (small
+## magazines may gain nothing at level 2; melee/grenade base 0 stays 0).
+static func weapon_mag_bonus(base_mag: int, level: int) -> int:
+	if base_mag <= 0:
+		return 0
+	return roundi(float(base_mag) * WEAPON_MAG_PER_LEVEL
+			* float(clampi(level, 1, WEAPON_UPGRADE_MAX_LEVEL) - 1))
+
+
+# --- Gems, victory crates, adopted primary (MX1) ---
+
+func gems() -> int:
+	return maxi(int(data.get("gems", 0)), 0)
+
+
+func add_gems(amount: int) -> void:
+	data.gems = maxi(gems() + amount, 0)
+
+
+## Spends `amount` gems if affordable. Returns whether it went through.
+func spend_gems(amount: int) -> bool:
+	if amount < 0 or gems() < amount:
+		return false
+	data.gems = gems() - amount
+	return true
+
+
+func victory_crates() -> int:
+	return maxi(int(data.get("victory_crates", 0)), 0)
+
+
+## Buys one extra crate with gems. Returns whether it went through.
+func buy_crate_with_gems() -> bool:
+	if not spend_gems(CRATE_GEM_PRICE):
+		return false
+	data.victory_crates = victory_crates() + 1
+	return true
+
+
+## Opens one victory crate and pays its reward at once. `outfit_ids` is the
+## crate-eligible outfit pool and `weapon_ids` the upgradable weapons; the
+## caller passes the catalogues so this file stays catalogue-free. Returns
+## the reward {kind: "coins"/"gems", amount} / {kind: "outfit", id} /
+## {kind: "upgrade", id, level}, or {} when no crate is held. An outfit or
+## upgrade roll with nothing left to grant falls back to currency, so a
+## crate never pays nothing.
+func open_victory_crate(rng: RandomNumberGenerator, outfit_ids: Array, weapon_ids: Array) -> Dictionary:
+	if victory_crates() <= 0:
+		return {}
+	data.victory_crates = victory_crates() - 1
+	var total := CRATE_WEIGHT_COINS + CRATE_WEIGHT_GEMS + CRATE_WEIGHT_OUTFIT + CRATE_WEIGHT_UPGRADE
+	var roll := rng.randi_range(0, total - 1)
+	if roll < CRATE_WEIGHT_COINS:
+		return _crate_coins(rng)
+	roll -= CRATE_WEIGHT_COINS
+	if roll < CRATE_WEIGHT_GEMS:
+		return _crate_gems(rng)
+	roll -= CRATE_WEIGHT_GEMS
+	if roll < CRATE_WEIGHT_OUTFIT:
+		var pool: Array = []
+		for id in outfit_ids:
+			if not owns_outfit(str(id)):
+				pool.append(str(id))
+		if pool.is_empty():
+			return _crate_coins(rng, 500)  # every suit owned: a fat purse instead
+		var outfit_id: String = pool[rng.randi_range(0, pool.size() - 1)]
+		var owned: Array = data.outfits_owned
+		owned.append(outfit_id)
+		data.outfits_owned = owned
+		return {"kind": "outfit", "id": outfit_id}
+	var upgradable: Array = []
+	for id in weapon_ids:
+		if not str(id).is_empty() and weapon_level(str(id)) < WEAPON_UPGRADE_MAX_LEVEL:
+			upgradable.append(str(id))
+	if upgradable.is_empty():
+		return _crate_gems(rng, 10)  # everything maxed: gems instead
+	var weapon_id: String = upgradable[rng.randi_range(0, upgradable.size() - 1)]
+	var upgrades: Dictionary = data.get("weapon_upgrades", {})
+	upgrades[weapon_id] = weapon_level(weapon_id) + 1
+	data.weapon_upgrades = upgrades
+	return {"kind": "upgrade", "id": weapon_id, "level": weapon_level(weapon_id)}
+
+
+func _crate_coins(rng: RandomNumberGenerator, flat: int = 0) -> Dictionary:
+	var amount := flat if flat > 0 else rng.randi_range(150, 400)
+	add_coins(amount)
+	return {"kind": "coins", "amount": amount}
+
+
+func _crate_gems(rng: RandomNumberGenerator, flat: int = 0) -> Dictionary:
+	var amount := flat if flat > 0 else rng.randi_range(5, 15)
+	add_gems(amount)
+	return {"kind": "gems", "amount": amount}
+
+
+## The adopted primary weapon id ("" = none adopted yet). The weapons
+## screen's "adopt" button sets it; MatchConfig.profile_primary maps it to
+## the spawn loadout, so it is what the player spawns holding.
+func primary_weapon() -> String:
+	return str(data.get("primary_weapon", ""))
+
+
+## Adopts weapon `id` as the primary. Returns whether it took.
+func set_primary_weapon(id: String) -> bool:
+	if id.is_empty():
+		return false
+	data.primary_weapon = id
 	return true

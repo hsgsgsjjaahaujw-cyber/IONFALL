@@ -53,15 +53,15 @@ func _hits(events: Array[Dictionary]) -> Array[Dictionary]:
 	return events.filter(func(e: Dictionary) -> bool: return e.type == "hit" and e.target == 2)
 
 
-func test_scatter_gun_two_point_blank_shots_kill() -> void:
+func test_scatter_gun_point_blank_kills_in_one_or_two() -> void:
 	_aim_at(1.1)
 	var first := _hits(_run(1, 0, [Action.FIRE]))
 	assert_eq(first.size(), 1, "pellets on one target make one hit")
-	assert_gt(first[0].amount, 100.0, "most of 10 × 12 lands point blank")
-	assert_true(target.state.alive)
-	_run(Weapons.at(Weapons.SCATTER).ticks_between_shots)
-	_run(1, 0, [Action.FIRE])
-	assert_false(target.state.alive, "the second shot kills")
+	assert_gt(first[0].amount, 100.0, "most of 10 × 16 lands point blank")
+	if target.state.alive:  # a pellet or two strayed: the second shot ends it
+		_run(Weapons.at(Weapons.SCATTER).ticks_between_shots)
+		_run(1, 0, [Action.FIRE])
+	assert_false(target.state.alive, "dead within two point-blank shots")
 
 
 func test_scatter_gun_reloads_one_shell_at_a_time() -> void:
@@ -101,7 +101,7 @@ func test_melee_front_and_back() -> void:
 	_aim_at(1.1)
 	var front := _hits(_run(1, 0, [Action.MELEE]))
 	assert_eq(front.size(), 1)
-	assert_almost_eq(front[0].amount, 70.0, 0.01, "70 from the front")
+	assert_almost_eq(front[0].amount, 80.0, 0.01, "80 from the front: two hits kill")
 	assert_eq(shooter.state.melee_cooldown, Weapons.at(Weapons.MELEE).ticks_between_shots)
 	target_input.yaw = PI * 0.5  # now facing away
 	Health.reset(target.state)

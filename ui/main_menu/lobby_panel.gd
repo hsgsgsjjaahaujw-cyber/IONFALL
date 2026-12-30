@@ -9,11 +9,12 @@ signal closed
 enum Kind { WEAPONS, INVENTORY, PASS, MISSIONS }
 
 const WEAPON_FILES := ["pulse_rifle", "burst_rifle", "flux_smg", "scatter_gun",
-		"rail_sniper", "arc_launcher", "mag_pistol", "frag_grenade", "melee"]
+		"rail_sniper", "arc_launcher", "lmg", "mag_pistol", "frag_grenade", "melee"]
 const PASS_LEVELS := 20
 
 var kind: int = Kind.WEAPONS
 var _column: VBoxContainer
+var _crate_note: String = ""  ## last crate reveal, kept across rebuilds
 
 
 func _init(p_kind: int = Kind.WEAPONS) -> void:
@@ -119,6 +120,9 @@ class WeaponArt:
 
 func _build_weapons() -> void:
 	_column.add_child(UiStyle.label("LOBBY_WEAPONS_SUB", &"DimLabel"))
+	var balance := UiStyle.label("", &"HeaderLabel")
+	balance.text = tr("LOBBY_WEAPON_BALANCE") % Profile.data.coins()
+	_column.add_child(balance)
 	var kills: Dictionary = Profile.data.stats().get("weapon_kills", {})
 	for file in WEAPON_FILES:
 		var w: Resource = load("res://data/weapons/%s.tres" % file)
@@ -138,15 +142,62 @@ func _build_weapons() -> void:
 		row.add_child(info)
 		var name_label := UiStyle.label("WEAPON_" + file.to_upper(), &"HeaderLabel")
 		info.add_child(name_label)
-		var dmg := float(w.get("damage"))
+		var level := Profile.data.weapon_level(file)
+		var mult := ProfileData.weapon_damage_multiplier(level)
+		var mag := int(w.get("mag_size")) + ProfileData.weapon_mag_bonus(int(w.get("mag_size")), level)
+		var dmg := float(w.get("damage")) * mult
 		var ticks := maxi(int(w.get("ticks_between_shots")), 1)
 		var zoom := float(w.get("scope_zoom"))
 		var meta := UiStyle.label("", &"DimLabel")
-		meta.text = tr("LOBBY_WEAPON_META") % [int(w.get("mag_size")), int(kills.get(file, 0))]
+		meta.text = tr("LOBBY_WEAPON_META") % [mag, int(kills.get(file, 0))]
 		info.add_child(meta)
 		_stat_bar(info, "LOBBY_STAT_DAMAGE", dmg / 110.0)
 		_stat_bar(info, "LOBBY_STAT_RATE", 12.0 / float(ticks))
 		_stat_bar(info, "LOBBY_STAT_RANGE", zoom / 4.0)
+		var upgrade_row := HBoxContainer.new()
+		upgrade_row.add_theme_constant_override("separation", 16)
+		info.add_child(upgrade_row)
+		var effect := UiStyle.label("", &"DimLabel")
+		effect.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		effect.text = (tr("LOBBY_WEAPON_LEVEL") % [level, ProfileData.WEAPON_UPGRADE_MAX_LEVEL]) \
+				+ " · " + (tr("LOBBY_WEAPON_EFFECT") % [roundi((mult - 1.0) * 100.0), mag])
+		upgrade_row.add_child(effect)
+		var cost := Profile.data.weapon_upgrade_cost(file)
+		var button := UiStyle.menu_button("", &"PrimaryButton")
+		button.custom_minimum_size = Vector2(260, 52)
+		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		if cost < 0:
+			button.text = "LOBBY_WEAPON_MAX"
+			button.disabled = true
+		else:
+			button.text = tr("LOBBY_WEAPON_UPGRADE") % cost
+			button.disabled = Profile.data.coins() < cost
+			button.pressed.connect(_upgrade_weapon.bind(file))
+		upgrade_row.add_child(button)
+		# Adopt: choosable primaries only; the adopted weapon (M249 too) is
+		# what the player spawns holding, offline and online.
+		if Loadouts.index_of_id(file) >= 0:
+			var adopt := UiStyle.menu_button("", &"GhostButton")
+			adopt.custom_minimum_size = Vector2(220, 52)
+			adopt.alignment = HORIZONTAL_ALIGNMENT_CENTER
+			if Profile.data.primary_weapon() == file:
+				adopt.text = "LOBBY_WEAPON_ADOPTED"
+				adopt.disabled = true
+			else:
+				adopt.text = "LOBBY_WEAPON_ADOPT"
+				adopt.pressed.connect(_adopt_weapon.bind(file))
+			upgrade_row.add_child(adopt)
+
+
+func _adopt_weapon(file: String) -> void:
+	Profile.set_primary_weapon(file)
+	_rebuild()
+
+
+func _upgrade_weapon(file: String) -> void:
+	if Profile.data.upgrade_weapon(file):
+		Profile.save()
+	_rebuild()
 
 
 func _build_inventory() -> void:
@@ -161,7 +212,8 @@ func _build_inventory() -> void:
 	var daily: Dictionary = d.data.get("daily", {})
 	var items := [
 		["LOBBY_ITEM_SHADAT", d.coins()],
-		["LOBBY_ITEM_GEMS", int(d.data.get("gems", 0))],
+		["LOBBY_ITEM_GEMS", d.gems()],
+		["LOBBY_ITEM_CRATES", d.victory_crates()],
 		["LOBBY_ITEM_OUTFITS", Array(d.data.get("outfits_owned", [])).size()],
 		["LOBBY_ITEM_STREAK", int(daily.get("streak", 0))],
 		["LOBBY_ITEM_LEVEL", ProfileData.level_for(d.xp()).level],
@@ -178,10 +230,52 @@ func _build_inventory() -> void:
 		amount.add_theme_color_override("font_color", UiStyle.ACCENT)
 		cell_box.add_child(amount)
 		cell_box.add_child(UiStyle.label(item[0], &"DimLabel", HORIZONTAL_ALIGNMENT_CENTER))
+	# Victory crates: won matches grant them; gems buy extra ones.
+	var crate_box := _card()
+	crate_box.add_child(UiStyle.label("CRATE_TITLE", &"HeaderLabel"))
+	crate_box.add_child(UiStyle.label("CRATE_SUB", &"DimLabel"))
+	if not _crate_note.is_empty():
+		var note := UiStyle.label("", &"HeaderLabel", HORIZONTAL_ALIGNMENT_CENTER)
+		note.text = _crate_note
+		note.add_theme_font_size_override("font_size", 34)
+		note.add_theme_color_override("font_color", UiStyle.ACCENT)
+		crate_box.add_child(note)
+		note.pivot_offset = note.size * 0.5
+		note.scale = Vector2(0.6, 0.6)
+		create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK) \
+				.tween_property(note, "scale", Vector2.ONE, 0.45)
+	var crate_row := HBoxContainer.new()
+	crate_row.add_theme_constant_override("separation", 14)
+	crate_box.add_child(crate_row)
+	var open_button := UiStyle.menu_button("", &"PrimaryButton")
+	open_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	open_button.custom_minimum_size = Vector2(320, 58)
+	open_button.text = tr("CRATE_OPEN") % d.victory_crates()
+	open_button.disabled = d.victory_crates() <= 0
+	open_button.pressed.connect(_open_crate)
+	crate_row.add_child(open_button)
+	var buy_button := UiStyle.menu_button("", &"GhostButton")
+	buy_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	buy_button.custom_minimum_size = Vector2(320, 58)
+	buy_button.text = tr("CRATE_BUY") % ProfileData.CRATE_GEM_PRICE
+	buy_button.disabled = d.gems() < ProfileData.CRATE_GEM_PRICE
+	buy_button.pressed.connect(_buy_crate)
+	crate_row.add_child(buy_button)
 	var gift := UiStyle.menu_button("LOBBY_OPEN_GIFTS", &"PrimaryButton")
 	gift.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	gift.pressed.connect(close)
 	_column.add_child(gift)
+
+
+func _open_crate() -> void:
+	var reward := Profile.open_victory_crate(Outfits.crate_pool_ids(), WEAPON_FILES)
+	_crate_note = Outfits.crate_reward_text(reward) if not reward.is_empty() else tr("CRATE_NONE")
+	_rebuild()
+
+
+func _buy_crate() -> void:
+	_crate_note = tr("CRATE_BOUGHT") if Profile.buy_crate_with_gems() else tr("SHOP_NOT_ENOUGH_GEMS")
+	_rebuild()
 
 
 func _pass_reward(level: int) -> int:

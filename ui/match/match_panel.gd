@@ -3,6 +3,8 @@ extends PanelContainer
 ## Centered panel used for the scoreboard (PLAN §2.6) and the end-of-match
 ## results screen: a title, a ScoreTable and a footer line.
 
+signal crate_open_requested
+
 var title: Label
 var table: ScoreTable
 var footer: Label
@@ -10,6 +12,8 @@ var footer_extra: String = ""  ## e.g. XP gained, shown above the footer
 var _xp_box: VBoxContainer
 var _xp_label: Label
 var _xp_bar: ProgressBar
+var _crate_button: Button
+var _crate_label: Label
 
 
 func _init() -> void:
@@ -37,6 +41,18 @@ func _init() -> void:
 	_xp_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_xp_bar.show_percentage = false
 	_xp_box.add_child(_xp_bar)
+	_crate_label = UiStyle.label("", &"HeaderLabel", HORIZONTAL_ALIGNMENT_CENTER)
+	_crate_label.add_theme_font_size_override("font_size", 30)
+	_crate_label.add_theme_color_override("font_color", UiStyle.ACCENT)
+	_crate_label.visible = false
+	box.add_child(_crate_label)
+	_crate_button = UiStyle.menu_button("", &"PrimaryButton")
+	_crate_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_crate_button.custom_minimum_size = Vector2(380, 60)
+	_crate_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_crate_button.visible = false
+	_crate_button.pressed.connect(func() -> void: crate_open_requested.emit())
+	box.add_child(_crate_button)
 	footer = UiStyle.label("", &"DimLabel", HORIZONTAL_ALIGNMENT_CENTER)
 	footer.autowrap_mode = TextServer.AUTOWRAP_WORD
 	box.add_child(footer)
@@ -105,6 +121,8 @@ func show_results(results: Dictionary, local_id: int) -> void:
 		title.text = (tr("RESULTS_WINNER") % winner_name).to_upper()
 		title.add_theme_color_override("font_color", UiStyle.WARN)
 	_xp_box.visible = false
+	_crate_button.visible = false
+	_crate_label.visible = false
 	modulate.a = 0.0
 	scale = Vector2(0.96, 0.96)
 	pivot_offset = size * 0.5
@@ -171,3 +189,33 @@ func show_xp(gained: int, total_xp: int) -> void:
 			_xp_bar.max_value = after.needed
 			_xp_bar.value = 0.0)
 	tween.tween_property(_xp_bar, "value", float(after.into), 0.9)
+
+
+## A victory crate was just won: offer opening it on the results screen
+## (touch, or Enter while it holds focus; it also waits in the inventory).
+func show_crate(count: int) -> void:
+	_crate_label.text = tr("CRATE_WON")
+	_crate_label.visible = true
+	_crate_button.text = tr("CRATE_OPEN") % count
+	_crate_button.disabled = count <= 0
+	_crate_button.visible = true
+	_crate_button.grab_focus()
+	_pop(_crate_label)
+
+
+## The opened crate's reward, with the button left for any crates remaining.
+func show_crate_reward(text: String, remaining: int) -> void:
+	_crate_label.text = text
+	_crate_label.visible = true
+	_crate_button.text = tr("CRATE_OPEN") % remaining
+	_crate_button.disabled = remaining <= 0
+	_crate_button.visible = remaining > 0
+	_pop(_crate_label)
+
+
+## Celebratory pop for the crate line.
+func _pop(label: Label) -> void:
+	label.pivot_offset = label.size * 0.5
+	label.scale = Vector2(0.6, 0.6)
+	create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK) \
+			.tween_property(label, "scale", Vector2.ONE, 0.45)

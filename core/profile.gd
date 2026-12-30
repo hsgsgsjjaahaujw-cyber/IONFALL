@@ -66,11 +66,49 @@ func claim_daily() -> int:
 	return paid
 
 
-## Buys (if needed) and selects an outfit, saving on success.
-func buy_and_select_outfit(id: String, price: int) -> bool:
+## Buys (if needed) and selects an outfit, saving on success. A positive
+## `gem_price` pays in gems instead of Shadat (legendary suits).
+func buy_and_select_outfit(id: String, price: int, gem_price: int = 0) -> bool:
 	if read_only:
 		return false
-	if not data.buy_outfit(id, price) or not data.select_outfit(id):
+	if not data.buy_outfit(id, price, gem_price) or not data.select_outfit(id):
+		return false
+	save()
+	return true
+
+
+## Adopts weapon `id` as the primary the player spawns holding: saved in
+## the profile and mirrored into the Settings pick MatchConfig reads, so
+## the weapons screen, customize screen and respawn bar never disagree.
+func set_primary_weapon(id: String) -> bool:
+	if read_only or not data.set_primary_weapon(id):
+		return false
+	var index := Loadouts.index_of_id(id)
+	if index >= 0:
+		Settings.set_value("profile", "primary", index)
+		Settings.save_settings()
+	save()
+	return true
+
+
+## Opens one victory crate (won matches grant them; see ProfileData) and
+## saves. The caller passes the reward pools (Outfits.crate_pool_ids() and
+## the weapon ids) so this service stays catalogue-free. Returns the reward
+## dictionary, {} when none is held.
+func open_victory_crate(outfit_ids: Array, weapon_ids: Array) -> Dictionary:
+	if read_only:
+		return {}
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var reward := data.open_victory_crate(rng, outfit_ids, weapon_ids)
+	if not reward.is_empty():
+		save()
+	return reward
+
+
+## Buys one extra victory crate with gems, saving on success.
+func buy_crate_with_gems() -> bool:
+	if read_only or not data.buy_crate_with_gems():
 		return false
 	save()
 	return true

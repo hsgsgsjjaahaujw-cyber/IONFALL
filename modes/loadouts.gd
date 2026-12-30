@@ -12,8 +12,9 @@ const PISTOL := preload("res://data/weapons/mag_pistol.tres")
 const ARC := preload("res://data/weapons/arc_launcher.tres")
 const RAIL := preload("res://data/weapons/rail_sniper.tres")
 const SMG := preload("res://data/weapons/flux_smg.tres")
+const LMG := preload("res://data/weapons/lmg.tres")
 ## Choosable primaries, by loadout index.
-const PRIMARIES: Array[WeaponData] = [PULSE, BURST, SCATTER, SMG]
+const PRIMARIES: Array[WeaponData] = [PULSE, BURST, SCATTER, SMG, LMG]
 
 
 ## The loadout for primary choice `index` (clamped).
@@ -25,3 +26,12 @@ static func make(index: int = 0) -> Array[WeaponData]:
 ## The default loadout (Pulse Rifle + Mag Pistol).
 static func ffa() -> Array[WeaponData]:
 	return make(0)
+
+
+## The loadout index of primary weapon `id`, -1 when it is not a choosable
+## primary (power weapons and sidearms cannot be adopted).
+static func index_of_id(id: String) -> int:
+	for i in PRIMARIES.size():
+		if String(PRIMARIES[i].id) == id:
+			return i
+	return -1

@@ -9,6 +9,7 @@ extends Node3D
 const POWER_COLOR := Color(1.0, 0.6, 0.25)
 const WEAPON_COLOR := Color(0.35, 0.9, 1.0)
 const GRENADE_COLOR := Color(0.45, 1.0, 0.55)
+const LMG_COLOR := Color(1.0, 0.8, 0.25)  ## the M249 crate glows gold
 
 var spots: Array = []  ## the map's pickup spots (SimWorld.pickup_spots)
 var _items: Dictionary = {}  ## item id -> Node3D
@@ -21,7 +22,7 @@ func _process(delta: float) -> void:
 	for node: Node3D in _items.values():
 		var model: Node3D = node.get_child(0)
 		model.rotation.y = _time * 1.6
-		model.position.y = 0.75 + sin(_time * 2.4 + node.get_index()) * 0.08
+		model.position.y = 0.85 + sin(_time * 2.4 + node.get_index()) * 0.08
 
 
 ## `items`: SimWorld.Item objects or {id, weapon, position} dictionaries;
@@ -62,6 +63,8 @@ func sync(items: Array, spot_ticks: PackedInt32Array) -> void:
 ## The middle of `node`'s meshes in its parent's space.
 ## The glow colour of a pickup of weapon `id` (&"grenade" for grenades).
 static func color_of(id: StringName) -> Color:
+	if id == &"lmg":
+		return LMG_COLOR
 	var data := Weapons.by_id(id) if id != &"grenade" else null
 	return GRENADE_COLOR if data == null else (POWER_COLOR if data.is_power_weapon else WEAPON_COLOR)
 
@@ -91,53 +94,55 @@ func _make(weapon: int) -> Node3D:
 		model = WeaponModels.grenade(0.32)
 	else:
 		model = WeaponModels.instantiate(data.id)
-		model.scale = Vector3.ONE * 1.6
+		if model == null:  # no mesh yet (the M249): a code-drawn stand-in
+			model = _lmg_model()
+		model.scale = Vector3.ONE * 1.85
 	# Spin about the model's middle: a pivot with the model centred under it.
 	var pivot := Node3D.new()
 	root.add_child(pivot)
 	pivot.add_child(model)
 	model.position = -_center(model)
-	var color := GRENADE_COLOR if data == null else (POWER_COLOR if data.is_power_weapon else WEAPON_COLOR)
+	var color := color_of(data.id) if data != null else GRENADE_COLOR
 	# Weapon crate the item floats over: army-green box, darker lid stripe
 	# and a glowing edge in the pickup colour.
 	var crate := MeshInstance3D.new()
 	var crate_mesh := BoxMesh.new()
-	crate_mesh.size = Vector3(0.95, 0.42, 0.6)
+	crate_mesh.size = Vector3(1.3, 0.5, 0.85)
 	crate.mesh = crate_mesh
 	var crate_mat := StandardMaterial3D.new()
 	crate_mat.albedo_color = Color(0.3, 0.34, 0.2)
 	crate_mat.roughness = 0.9
 	crate.material_override = crate_mat
-	crate.position.y = 0.21
+	crate.position.y = 0.25
 	root.add_child(crate)
 	var lid := MeshInstance3D.new()
 	var lid_mesh := BoxMesh.new()
-	lid_mesh.size = Vector3(1.0, 0.08, 0.65)
+	lid_mesh.size = Vector3(1.36, 0.09, 0.91)
 	lid.mesh = lid_mesh
 	var lid_mat := StandardMaterial3D.new()
 	lid_mat.albedo_color = Color(0.2, 0.23, 0.14)
 	lid_mat.roughness = 0.9
 	lid.material_override = lid_mat
-	lid.position.y = 0.46
+	lid.position.y = 0.545
 	root.add_child(lid)
 	var stripe := MeshInstance3D.new()
 	var stripe_mesh := BoxMesh.new()
-	stripe_mesh.size = Vector3(0.97, 0.07, 0.62)
+	stripe_mesh.size = Vector3(1.32, 0.09, 0.87)
 	stripe.mesh = stripe_mesh
 	var stripe_mat := StandardMaterial3D.new()
 	stripe_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	stripe_mat.albedo_color = color
 	stripe_mat.emission_enabled = true
 	stripe_mat.emission = color
-	stripe_mat.emission_energy_multiplier = 1.6
+	stripe_mat.emission_energy_multiplier = 2.4
 	stripe.material_override = stripe_mat
 	stripe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	stripe.position.y = 0.34
+	stripe.position.y = 0.4
 	root.add_child(stripe)
 	var ring := MeshInstance3D.new()
 	var torus := TorusMesh.new()
-	torus.inner_radius = 0.42
-	torus.outer_radius = 0.5
+	torus.inner_radius = 0.58
+	torus.outer_radius = 0.7
 	torus.rings = 24
 	torus.ring_segments = 6
 	ring.mesh = torus
@@ -146,20 +151,83 @@ func _make(weapon: int) -> Node3D:
 	mat.albedo_color = color
 	mat.emission_enabled = true
 	mat.emission = color
-	mat.emission_energy_multiplier = 2.5
+	mat.emission_energy_multiplier = 3.4
 	ring.material_override = mat
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ring.scale = Vector3(1, 0.3, 1)
 	ring.position.y = 0.04
 	root.add_child(ring)
+	# A thin glow beam over the crate so the spot reads from down the
+	# street; unshaded and translucent, no shadow.
+	var beam := MeshInstance3D.new()
+	var beam_mesh := CylinderMesh.new()
+	beam_mesh.top_radius = 0.05
+	beam_mesh.bottom_radius = 0.09
+	beam_mesh.height = 2.4
+	beam_mesh.radial_segments = 8
+	beam.mesh = beam_mesh
+	var beam_mat := StandardMaterial3D.new()
+	beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	beam_mat.albedo_color = Color(color, 0.35)
+	beam_mat.emission_enabled = true
+	beam_mat.emission = color
+	beam_mat.emission_energy_multiplier = 1.8
+	beam.material_override = beam_mat
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beam.position.y = 1.7
+	root.add_child(beam)
 	# A small light where effect lights are on; phones rely on the emissive
 	# ring and glow.
 	if Settings.video("lights") == true:
 		var light := OmniLight3D.new()
 		light.light_color = color
-		light.light_energy = 0.8
-		light.omni_range = 2.2
+		light.light_energy = 1.1
+		light.omni_range = 3.0
 		light.position.y = 0.6
 		root.add_child(light)
 	RenderLayers.mark_dynamic(root)
+	return root
+
+
+## Code-drawn M249 stand-in for the pickup crate until a real mesh exists:
+## long receiver and barrel, belt box underneath, bipod at the front.
+static func _lmg_model() -> Node3D:
+	var root := Node3D.new()
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.16, 0.17, 0.15)
+	dark.roughness = 0.6
+	dark.metallic = 0.4
+	var gold := StandardMaterial3D.new()
+	gold.albedo_color = LMG_COLOR
+	gold.emission_enabled = true
+	gold.emission = LMG_COLOR
+	gold.emission_energy_multiplier = 0.8
+	# [size, centre, material]: receiver, barrel, stock, belt box, handle.
+	var parts := [
+		[Vector3(0.55, 0.13, 0.11), Vector3(0, 0, 0), dark],
+		[Vector3(0.45, 0.045, 0.045), Vector3(0.48, 0.02, 0), dark],
+		[Vector3(0.22, 0.1, 0.08), Vector3(-0.36, -0.03, 0), dark],
+		[Vector3(0.24, 0.2, 0.16), Vector3(0.02, -0.16, 0), gold],
+		[Vector3(0.2, 0.04, 0.04), Vector3(-0.05, 0.11, 0), dark],
+	]
+	for part: Array in parts:
+		var mi := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = part[0]
+		mi.mesh = mesh
+		mi.material_override = part[2]
+		mi.position = part[1]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mi)
+	for side in [-1.0, 1.0]:  # bipod legs, splayed
+		var leg := MeshInstance3D.new()
+		var leg_mesh := BoxMesh.new()
+		leg_mesh.size = Vector3(0.03, 0.3, 0.03)
+		leg.mesh = leg_mesh
+		leg.material_override = dark
+		leg.position = Vector3(0.42, -0.16, 0.07 * side)
+		leg.rotation.x = 0.45 * side
+		leg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(leg)
 	return root

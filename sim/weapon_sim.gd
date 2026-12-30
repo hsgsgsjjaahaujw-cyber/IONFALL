@@ -69,7 +69,7 @@ static func step(p: SimPlayer, cmd: PlayerCommand, executed: int, match_seed: in
 	if s.reload[w] > 0:
 		s.reload[w] -= 1
 		if s.reload[w] == 0:
-			var take := data.mag_size - s.mag[w]
+			var take := _mag_cap(s, w, data) - s.mag[w]
 			if not data.infinite_reserve:
 				take = mini(take, s.reserve[w])
 			if data.reload_per_round:
@@ -121,8 +121,15 @@ static func step(p: SimPlayer, cmd: PlayerCommand, executed: int, match_seed: in
 	return shots
 
 
+## Magazine capacity of slot `w`: the weapon's base size plus any upgrade
+## bonus the world granted this player (0 online; see PlayerSimState).
+static func _mag_cap(s: PlayerSimState, w: int, data: WeaponData) -> int:
+	return data.mag_size + (s.mag_bonus[w] if w < s.mag_bonus.size() else 0)
+
+
 static func _start_reload(s: PlayerSimState, w: int, data: WeaponData) -> void:
-	if s.reload[w] == 0 and s.mag[w] < data.mag_size and (data.infinite_reserve or s.reserve[w] > 0):
+	if s.reload[w] == 0 and s.mag[w] < _mag_cap(s, w, data) \
+			and (data.infinite_reserve or s.reserve[w] > 0):
 		s.reload[w] = data.reload_ticks
 		s.burst_left[w] = 0
 

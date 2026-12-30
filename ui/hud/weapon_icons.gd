@@ -14,6 +14,7 @@ const NAME_KEYS := {
 	&"mag_pistol": "WEAPON_MAG_PISTOL",
 	&"frag_grenade": "WEAPON_FRAG_GRENADE",
 	&"melee": "WEAPON_MELEE",
+	&"lmg": "WEAPON_LMG",
 }
 
 
@@ -62,6 +63,14 @@ static func draw(canvas: CanvasItem, id: StringName, rect: Rect2, color: Color) 
 			poly.call([Vector2(27, 4), Vector2(37, 4), Vector2(37, 10), Vector2(27, 10)])
 			line.call(Vector2(37, 5), Vector2(45, 2), 2)
 			canvas.draw_arc(o + Vector2(47, 5) * u, 3.5 * u.y, 0, TAU, 16, color, 1.6 * u.y)
+		&"lmg":  # M249: long body, belt box under the receiver, bipod
+			poly.call([Vector2(0, 11), Vector2(56, 10), Vector2(56, 15), Vector2(38, 16),
+					Vector2(38, 25), Vector2(24, 25), Vector2(24, 16), Vector2(12, 17),
+					Vector2(10, 23), Vector2(2, 21), Vector2(0, 16)])
+			line.call(Vector2(56, 12), Vector2(63, 12), 3)
+			poly.call([Vector2(24, 6), Vector2(34, 6), Vector2(34, 10), Vector2(24, 10)])  # carry handle
+			line.call(Vector2(48, 16), Vector2(54, 27), 2)  # bipod
+			line.call(Vector2(48, 16), Vector2(43, 27), 2)
 		&"melee":
 			poly.call([Vector2(6, 26), Vector2(38, 8), Vector2(58, 4), Vector2(44, 16),
 					Vector2(20, 28)])

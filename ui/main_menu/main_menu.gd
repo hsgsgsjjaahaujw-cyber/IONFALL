@@ -190,6 +190,7 @@ func _build_home() -> void:
 	var title := UiStyle.label("MENU_TITLE", &"TitleLabel")
 	title.name = "Title"
 	title.add_theme_font_size_override("font_size", 112)
+	title.add_theme_color_override("font_color", Color("f3eaff"))
 	column.add_child(title)
 	var bar := ColorRect.new()
 	bar.name = "TitleBar"
@@ -293,11 +294,11 @@ func _build_home() -> void:
 		# available; elsewhere Host opens a LAN lobby directly.
 		var host := _card(cards, "MENU_HOST", "MENU_HOST_SUB" if Online.available() else "MENU_HOST_LAN_SUB",
 				"host", _show.bind(Page.HOST) if Online.available() else _host_lobby.bind(false))
-		host.accent = UiStyle.GOOD
+		host.accent = UiStyle.VIOLET
 		_opener[Page.HOST] = host
 	var join := _card(cards, "MENU_JOIN", "MENU_JOIN_SUB_WEB" if Platform.is_web() else "MENU_JOIN_SUB", "join",
 			_show.bind(Page.JOIN))
-	join.accent = UiStyle.WARN
+	join.accent = UiStyle.ACCENT
 	_opener[Page.JOIN] = join
 
 
@@ -445,7 +446,7 @@ func _build_host() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_child(row)
 	var lan := _card(row, "MENU_HOST_LAN", "MENU_HOST_LAN_SUB", "lan", _host_lobby.bind(false))
-	lan.accent = UiStyle.GOOD
+	lan.accent = UiStyle.VIOLET
 	var online := _card(row, "MENU_HOST_ONLINE", "MENU_HOST_ONLINE_SUB", "online", _host_lobby.bind(true))
 	if not Platform.is_mobile():
 		lan.custom_minimum_size = HOST_CARD_DESKTOP
@@ -808,7 +809,7 @@ func _game_row(kind: String, title: String, mode: String, map: String, players: 
 	var thumb: Texture2D = load(Maps.LIST[map].thumb) if Maps.has(map) and Maps.LIST[map].has("thumb") else null
 	var row := MenuTile.make(heading, details, kind, thumb)
 	row.set_meta("ui_key", heading + " · " + details)
-	row.accent = UiStyle.GOOD if lobby else UiStyle.WARN
+	row.accent = UiStyle.VIOLET if lobby else UiStyle.ACCENT
 	row.custom_minimum_size.y = 96
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_game_list.add_child(row)

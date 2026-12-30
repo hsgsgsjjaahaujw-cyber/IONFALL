@@ -83,11 +83,13 @@ func _draw_plate(v: PlayerVisual, at: Vector2, scale: float, alpha: float) -> vo
 	if v.bar_fraction > 0.0:
 		var fill := Rect2(bar_at + Vector2.ONE, Vector2((bar.x - 2.0) * v.bar_fraction, bar.y - 2.0))
 		draw_rect(fill, Color(UiStyle.SHIELD if v.bar_on_shield else UiStyle.DANGER, alpha))
-	# TDM: the team's shape above the name (never colour alone, PLAN §3.16).
+	# Relation marker above the name: green ally / red enemy, in the team
+	# shape where there is one (never colour alone, PLAN §3.16). Allies'
+	# markers are a little larger so a teammate reads at a glance.
 	if v.nameplate_team >= 0 and v.nameplate_team < GameMode.TEAM_SHAPES.size():
 		if not _shapes.has(v.nameplate_team):
 			_shapes[v.nameplate_team] = UiStyle.team_shape_texture(v.nameplate_team)
-		var side := SHAPE_METRES * scale * k
+		var side := SHAPE_METRES * scale * k * (1.25 if v.nameplate_ally else 1.0)
 		draw_texture_rect(_shapes[v.nameplate_team], Rect2(at - Vector2(side * 0.5, text_size.y + side + 2.0),
 				Vector2(side, side)), false, Color(v.nameplate_color, alpha))
 

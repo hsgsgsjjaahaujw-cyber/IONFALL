@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1")
-max_shield = 100.0
+max_shield = 50.0
 max_health = 100.0
 shield_delay_ticks = 300
 health_delay_ticks = 300
@@ -15,8 +15,8 @@ grenades_per_life = 2
 throw_cooldown_ticks = 30
 melee_cone_degrees = 36.87
 backstab_degrees = 60.0
-assist_damage = 40.0
+assist_damage = 30.0
 assist_ticks = 300
 max_assists = 3
-pickup_radius = 1.2
+pickup_radius = 1.5
 drop_despawn_ticks = 1200

@@ -28,7 +28,7 @@ func _deaths() -> Array[Dictionary]:
 	return world.drain_events().filter(func(e: Dictionary) -> bool: return e.type == "death")
 
 
-func test_assist_needs_40_damage_from_someone_else() -> void:
+func test_assist_needs_30_damage_from_someone_else() -> void:
 	world._damage(c, 2, 45.0, false, PULSE, 1)  # B: assist
 	world._damage(c, 3, 10.0, false, PULSE, 1)  # self-damage never assists
 	world._damage(c, 1, 300.0, true, PULSE, 2)  # A kills with a headshot
@@ -44,13 +44,13 @@ func test_small_or_old_damage_is_not_an_assist() -> void:
 	world._damage(c, 2, 30.0, false, PULSE, 1)
 	for i in Balance.PLAYER.assist_ticks + 1:
 		world.step({})
-	world._damage(c, 2, 20.0, false, PULSE, 2)
+	world._damage(c, 2, 25.0, false, PULSE, 2)
 	world._damage(c, 1, 300.0, false, PULSE, 3)
-	assert_eq(_deaths()[0].assists.size(), 0, "30 dmg too old, 20 dmg too small")
+	assert_eq(_deaths()[0].assists.size(), 0, "30 dmg too old, 25 dmg under the 30 assist bar")
 
 
 func test_own_explosive_is_a_suicide_even_after_enemy_damage() -> void:
-	world._damage(a, 2, 150.0, false, PULSE, 1)
+	world._damage(a, 2, 100.0, false, PULSE, 1)  # 150 total: hurt, not dead
 	world._damage(a, 1, 100.0, false, ARC, 1)
 	var d := _deaths()[0]
 	assert_true(d.suicide)
@@ -188,3 +188,24 @@ func test_results_survive_more_participants_than_peers() -> void:
 	assert_true(results[0].has("players"), "the results decoded")
 	var ids: Array = results[0].players.map(func(p: Dictionary) -> int: return p.id)
 	assert_has(ids, host.net_id, "the host has a row")
+
+
+func test_weapon_upgrade_scales_damage_but_not_self_damage() -> void:
+	# Offline local-player upgrade (MX1): level 5 pulse = x1.24 damage.
+	world.set_weapon_upgrades(1, {"pulse_rifle": ProfileData.weapon_damage_multiplier(5)}, {})
+	world._damage(c, 1, 25.0, false, PULSE, 1)
+	assert_almost_eq(c.state.shield, 50.0 - 31.0, 0.001, "25 x 1.24 dealt to the 50 shield")
+	world._damage(a, 1, 25.0, false, PULSE, 2)
+	assert_almost_eq(a.state.shield, 25.0, 0.001, "self-damage is not scaled")
+	world._damage(b, 3, 25.0, false, PULSE, 3)
+	assert_almost_eq(b.state.shield, 25.0, 0.001, "other players are unaffected")
+
+
+func test_weapon_upgrade_mag_bonus_applies_at_spawn() -> void:
+	world.set_weapon_upgrades(1, {}, {"pulse_rifle": ProfileData.weapon_mag_bonus(PULSE.mag_size, 5)})
+	world.respawn(a)
+	assert_eq(a.state.mag[0], PULSE.mag_size + 12, "spawn mag includes the bonus")
+	assert_eq(a.state.mag_bonus[0], 12)
+	world.respawn(b)
+	assert_eq(b.state.mag[0], PULSE.mag_size, "no bonus for other players")
+	assert_eq(b.state.mag_bonus[0], 0)

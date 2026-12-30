@@ -229,6 +229,7 @@ func _ready() -> void:
 			input.enabled = false
 			touch.visible = false
 		else:
+			_apply_offline_weapon_upgrades()
 			var me := server.add_local_player(config.player_name, config.character, config.color, config.primary,
 					MatchConfig.profile_uuid())
 			input.look_yaw = me.state.yaw
@@ -407,7 +408,7 @@ func _apply_shadows(root: Node) -> void:
 
 ## First-person arms in the player's character and colour, once the local
 ## id (for the "auto" colour) is known.
-## First-person arms in our colour (our team's in TDM); rebuilt if it changes.
+## First-person arms in our suit colour; rebuilt if it changes.
 func _ensure_arms() -> void:
 	var character := config.character
 	var pick := config.color
@@ -422,8 +423,7 @@ func _ensure_arms() -> void:
 			if p.id == _spec_target:
 				character = p.character
 				pick = p.color
-	var team := _team_of(local_id())
-	var color: Color = GameMode.team_color(team) if team < 2 else PlayerVisual.color_for(local_id(), pick)
+	var color: Color = PlayerVisual.color_for(local_id(), pick)
 	if _arms_ready and color == _arms_color:
 		return
 	_arms_ready = true
@@ -465,6 +465,25 @@ func local_id() -> int:
 
 func spectating() -> bool:
 	return (server != null and server.local_spectating) or (client != null and client.spectate)
+
+
+## Weapon upgrades bought with Shadat (ProfileData) apply to the local
+## player in OFFLINE matches only. Host/client matches never get them:
+## the levels are not in the network protocol, so applying them online
+## would be a silent paid advantage over other players. Online support
+## would need levels in the handshake, applied by the server for all.
+func _apply_offline_weapon_upgrades() -> void:
+	if config.mode != MatchConfig.Mode.OFFLINE or server == null or server.world == null:
+		return
+	var multipliers := {}
+	var mag_bonuses := {}
+	for w in Weapons.ALL:
+		var level := Profile.data.weapon_level(String(w.id))
+		if level > 1:
+			multipliers[String(w.id)] = ProfileData.weapon_damage_multiplier(level)
+			mag_bonuses[String(w.id)] = ProfileData.weapon_mag_bonus(w.mag_size, level)
+	if not multipliers.is_empty():
+		server.world.set_weapon_upgrades(ServerSession.LOCAL_PLAYER_ID, multipliers, mag_bonuses)
 
 
 # --- Simulation (host / offline) ---
@@ -1152,18 +1171,24 @@ func _visual_for(id: int, display_name: String, is_bot: bool, character: int, co
 	var v: PlayerVisual = _visuals.get(id)
 	var style := CharacterRig.selectable_style(character)
 	var team := _team_of(id)
-	var color: Color = GameMode.team_color(team) if team < 2 else PlayerVisual.color_for(id, color_pick, is_bot)
+	# The body wears the player's own suit (shop outfit / bot colour) in
+	# every mode; friend-or-foe is the overhead marker's job, not the skin.
+	var color: Color = PlayerVisual.color_for(id, color_pick, is_bot)
 	if v != null and (v.rig_style != style or v.color != color):
 		v.queue_free()
 		v = null
 	if v == null:
 		v = PlayerVisual.new()
 		add_child(v)
-		v.setup(display_name, is_bot, color, id, style)
-		if team < 2:
-			v.set_label_color(color.lightened(0.35))
-			v.set_team(team, color.lightened(0.35))
+		# Premium suits (palette 16+: gold/crimson/violet/royal/scarlet)
+		# get the glowing shoulder beacon.
+		v.setup(display_name, is_bot, color, id, style, color_pick >= 16)
 		_visuals[id] = v
+	# Every frame, so a mid-match team rebalance recolours the marker at
+	# once: green ally, red enemy (FFA/elimination: all others red).
+	if team < 2:
+		v.set_team(team, v.nameplate_color)
+	v.set_relation(id == local_id() or _is_ally(id))
 	return v
 
 
@@ -1285,8 +1310,13 @@ func _handle_event(e: Dictionary) -> void:
 			_results_applied = true
 			_results.footer_extra = ""
 			if not spectating():  # watching earns nothing
+				var crates_before := Profile.data.victory_crates()
 				var gained := Profile.apply_results(e, me)
 				_results.show_xp(gained, Profile.data.xp())
+				# A win granted a victory crate (once per result id): offer
+				# opening it here; it also waits in the inventory.
+				if Profile.data.victory_crates() > crates_before:
+					_results.show_crate(Profile.data.victory_crates())
 			_results_until = _time + Balance.MODES.post_match_ticks / float(Sim.TICK_RATE)
 		"spawn":
 			if e.player == me:
@@ -1416,6 +1446,7 @@ func _build_ui() -> void:
 	_scoreboard = MatchPanel.new()
 	layer.add_child(_scoreboard)
 	_results = MatchPanel.new()
+	_results.crate_open_requested.connect(_open_victory_crate)
 	layer.add_child(_results)
 	touch.input = input
 	touch.hud_target = hud.touch_target
@@ -1564,14 +1595,27 @@ func _set_paused(paused: bool) -> void:
 ## Primary for the next spawn, saved to the profile (PLAN §2.5).
 func _choose_primary(i: int) -> void:
 	config.primary = i
-	Settings.set_value("profile", "primary", i)
-	Settings.save_settings()
+	# Adopting for the next spawn also adopts it in the profile, so the
+	# weapons screen and the next match start from the same primary.
+	Profile.set_primary_weapon(String(Loadouts.PRIMARIES[i].id))
 	if server != null:
 		server.set_primary(server.local_player_id, i)
 	elif client != null:
 		client.send_loadout(i)
 	for k in Loadouts.PRIMARIES.size():
 		(_loadout_bar.get_child(k + 1) as Button).button_pressed = k == i
+
+
+## Opens a victory crate from the results screen and reveals the reward.
+func _open_victory_crate() -> void:
+	var weapon_ids: Array = []
+	for w in Weapons.ALL:
+		weapon_ids.append(String(w.id))
+	var reward := Profile.open_victory_crate(Outfits.crate_pool_ids(), weapon_ids)
+	if reward.is_empty():
+		return
+	audio.play_ui("pickup", -2.0)
+	_results.show_crate_reward(Outfits.crate_reward_text(reward), Profile.data.victory_crates())
 
 
 ## The lobby match is over (results shown): everyone goes back to the

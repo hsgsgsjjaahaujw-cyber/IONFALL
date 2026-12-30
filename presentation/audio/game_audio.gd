@@ -48,11 +48,15 @@ const WEAPON_PROFILES := {
 			"layer": ["explosion", -16.0, 1.2], "echoes": [[0.28, -17.0, 0.9]]},
 	# Dull throw whoosh, kept close and quiet-ish.
 	"frag_grenade": {"pitch": 0.88, "volume": 1.0, "cutoff": 7000.0, "unit": 5.0, "range": 55.0},
+	# Heavy belt-fed chug: pitched down from the rifle stream it reuses,
+	# louder and carrying further, with a dull sub layer under each shot.
+	"lmg": {"pitch": 0.82, "volume": 1.5, "cutoff": 9000.0, "unit": 7.5, "range": 80.0,
+			"layer": ["explosion", -19.0, 1.9]},
 	# Short swing, only really audible up close.
 	"melee": {"pitch": 0.92, "volume": 1.0, "cutoff": 9000.0, "unit": 4.0, "range": 40.0},
 }
 ## Weapon id -> stream name, where they differ.
-const WEAPON_STREAMS := {"arc_launcher": "arc_launch"}
+const WEAPON_STREAMS := {"arc_launcher": "arc_launch", "lmg": "pulse_rifle"}
 
 var listener: Node3D  ## the camera: listener position for occlusion
 
@@ -98,7 +102,10 @@ func _ready() -> void:
 ## (category "Weapons", stream named after the weapon) get their
 ## WEAPON_PROFILES voice: pitch/filter/range, layered sub-boom and echoes.
 func play_at(sound: String, position: Vector3, category: String, priority: int, volume_db: float = 0.0) -> void:
-	var profile: Dictionary = WEAPON_PROFILES.get(sound, {}) if category == "Weapons" else {}
+	var profile: Dictionary = {}
+	if category == "Weapons":
+		profile = WEAPON_PROFILES.get(sound,
+				WEAPON_PROFILES.get(WEAPON_STREAMS.get(sound, ""), {}))
 	if profile.is_empty():
 		_play(sound, position, category, priority, volume_db, randf_range(0.96, 1.04), 20500.0, 6.0, 70.0)
 		return
@@ -120,17 +127,18 @@ func play_at(sound: String, position: Vector3, category: String, priority: int, 
 ## A weapon shot by weapon id (data/weapons), for callers that have the id
 ## rather than the stream name.
 func play_weapon(weapon: String, position: Vector3, priority: int, volume_db: float = 0.0) -> void:
-	play_at(WEAPON_STREAMS.get(weapon, weapon), position, "Weapons", priority, volume_db)
+	play_at(weapon, position, "Weapons", priority, volume_db)
 
 
 ## The voice profile for a weapon id, or {} if it has none.
 static func weapon_profile(weapon: String) -> Dictionary:
-	return WEAPON_PROFILES.get(WEAPON_STREAMS.get(weapon, weapon), {})
+	return WEAPON_PROFILES.get(weapon,
+			WEAPON_PROFILES.get(WEAPON_STREAMS.get(weapon, ""), {}))
 
 
 func _play(sound: String, position: Vector3, category: String, priority: int, volume_db: float,
 		pitch: float, cutoff: float, unit: float, range_m: float) -> void:
-	var stream: AudioStream = _streams.get(sound)
+	var stream: AudioStream = _streams.get(WEAPON_STREAMS.get(sound, sound))
 	if stream == null:
 		return
 	var v := _take_voice(category, priority)

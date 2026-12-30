@@ -103,7 +103,8 @@ func _on_claim() -> void:
 
 
 func _refresh() -> void:
-	_coins.text = tr("SHOP_COINS") % Profile.data.coins()
+	_coins.text = (tr("SHOP_COINS") % Profile.data.coins()) + " · " \
+			+ (tr("SHOP_GEMS") % Profile.data.gems())
 	var today := Time.get_date_string_from_system()
 	var claim_day := Profile.data.daily_claim_day(today)
 	var streak := int(Profile.data.data.daily.streak)
@@ -155,6 +156,9 @@ func _refresh_outfits() -> void:
 func _outfit_card(o: Dictionary, selected: String) -> Control:
 	var card := PanelContainer.new()
 	card.theme_type_variation = &"CardPanel"
+	# The suit's accent colours the card's edge, so violet/gold/red suits
+	# read as premium at a glance.
+	card.add_theme_stylebox_override("panel", UiStyle.panel(UiStyle.PANEL_LIGHT, o.accent, 16))
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
@@ -173,9 +177,15 @@ func _outfit_card(o: Dictionary, selected: String) -> Control:
 	accent.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	swatch.add_child(accent)
 	box.add_child(UiStyle.label(o.name, &"HeaderLabel", HORIZONTAL_ALIGNMENT_CENTER))
+	var rarity := Outfits.rarity_key(o)
+	if not rarity.is_empty():
+		var rarity_label := UiStyle.label(rarity, &"DimLabel", HORIZONTAL_ALIGNMENT_CENTER)
+		rarity_label.add_theme_color_override("font_color", o.accent)
+		box.add_child(rarity_label)
 	var owned := Profile.data.owns_outfit(o.id)
 	var wearing: bool = selected == o.id
 	var price := int(o.price)
+	var gem_price := int(o.get("gems", 0))
 	var b := UiStyle.menu_button("", &"PrimaryButton" if wearing else &"GhostButton")
 	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.custom_minimum_size.y = 50
@@ -184,6 +194,9 @@ func _outfit_card(o: Dictionary, selected: String) -> Control:
 		b.disabled = true
 	elif owned:
 		b.text = tr("SHOP_WEAR")
+	elif gem_price > 0:
+		b.text = tr("SHOP_BUY_GEMS") % gem_price
+		b.disabled = Profile.data.gems() < gem_price
 	elif price == 0:
 		b.text = tr("SHOP_FREE")
 	else:
@@ -192,6 +205,8 @@ func _outfit_card(o: Dictionary, selected: String) -> Control:
 	b.pressed.connect(func() -> void:
 		if Outfits.wear(o.id):
 			_note.text = tr("SHOP_WORE") % tr(o.name)
+		elif gem_price > 0:
+			_note.text = tr("SHOP_NOT_ENOUGH_GEMS")
 		else:
 			_note.text = tr("SHOP_NOT_ENOUGH")
 		_refresh())

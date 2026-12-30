@@ -10,7 +10,11 @@ func test_schedule() -> void:
 	assert_true("UNLOCK_COLOR_5" in unlocked)
 	assert_eq(Unlocks.unlocked_between(8, 9).size(), 0)
 	var all := Unlocks.unlocked_between(0, 99)
-	assert_eq(all.size(), CharacterRig.SELECTABLE.size() + PlayerVisual.PALETTE.size())
+	# Level unlocks cover COLOR_LEVELS; outfit palette colours past it are
+	# bought with Shadat, not levelled (color_level falls back to 1).
+	assert_eq(all.size(), CharacterRig.SELECTABLE.size() + Unlocks.COLOR_LEVELS.size())
+	assert_eq(Unlocks.color_level(PlayerVisual.PALETTE.size() - 1), 1,
+			"newest outfit colour is wearable once bought")
 
 
 func test_locked_picks_fall_back() -> void:

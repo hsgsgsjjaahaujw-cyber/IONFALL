@@ -8,6 +8,9 @@ extends RefCounted
 ## palette index, which is what tints the character rig everywhere.
 
 ## id, name key, price in Shadat, palette index, card colours [main, accent].
+## Premium suits also carry "rarity" (rare/epic/legendary, shown in the shop)
+## and may carry "gems": a gem price instead of Shadat (legendary suits are
+## bought with gems earned from victory crates, and are not in crates).
 const CATALOG := [
 	{"id": "desert", "name": "OUTFIT_DESERT", "price": 0, "palette": 12,
 		"main": Color(0.76, 0.66, 0.45), "accent": Color(0.45, 0.38, 0.24)},
@@ -21,6 +24,24 @@ const CATALOG := [
 		"main": Color(0.85, 0.66, 0.25), "accent": Color(0.45, 0.32, 0.1)},
 	{"id": "crimson", "name": "OUTFIT_CRIMSON", "price": 1200, "palette": 17,
 		"main": Color(0.55, 0.14, 0.16), "accent": Color(0.2, 0.05, 0.06)},
+	{"id": "royal_violet", "name": "OUTFIT_ROYAL_VIOLET", "price": 1500, "palette": 18,
+		"main": Color(0.5, 0.22, 1.0), "accent": Color(0.85, 0.66, 0.25)},
+	{"id": "scarlet", "name": "OUTFIT_SCARLET", "price": 1600, "palette": 20,
+		"main": Color(0.9, 0.12, 0.18), "accent": Color(0.08, 0.05, 0.12)},
+	{"id": "royal_gold", "name": "OUTFIT_ROYAL_GOLD", "price": 1800, "palette": 19,
+		"main": Color(1.0, 0.78, 0.15), "accent": Color(0.35, 0.15, 0.6)},
+	{"id": "shadow_assassin", "name": "OUTFIT_SHADOW_ASSASSIN", "price": 2500, "palette": 21,
+		"rarity": "rare",
+		"main": Color(0.07, 0.05, 0.12), "accent": Color(0.62, 0.2, 1.0)},
+	{"id": "fire_warrior", "name": "OUTFIT_FIRE_WARRIOR", "price": 4000, "palette": 22,
+		"rarity": "epic",
+		"main": Color(0.95, 0.32, 0.05), "accent": Color(1.0, 0.75, 0.15)},
+	{"id": "future_runner", "name": "OUTFIT_FUTURE_RUNNER", "price": 4500, "palette": 23,
+		"rarity": "epic",
+		"main": Color(0.05, 0.85, 0.9), "accent": Color(0.9, 0.2, 0.95)},
+	{"id": "golden_knight", "name": "OUTFIT_GOLDEN_KNIGHT", "price": 0, "gems": 120, "palette": 24,
+		"rarity": "legendary",
+		"main": Color(0.98, 0.72, 0.12), "accent": Color(1.0, 0.95, 0.8)},
 ]
 
 
@@ -40,8 +61,49 @@ static func selected() -> Dictionary:
 ## colour pick at the suit. Returns whether it took.
 static func wear(id: String) -> bool:
 	var outfit := by_id(id)
-	if outfit.is_empty() or not Profile.buy_and_select_outfit(id, int(outfit.price)):
+	if outfit.is_empty() or not Profile.buy_and_select_outfit(id, int(outfit.price),
+			int(outfit.get("gems", 0))):
 		return false
 	Settings.set_value("profile", "color", int(outfit.palette))
 	Settings.save_settings()
 	return true
+
+
+## Translation key for a suit's rarity label, "" for the plain suits.
+static func rarity_key(outfit: Dictionary) -> String:
+	match str(outfit.get("rarity", "")):
+		"rare":
+			return "RARITY_RARE"
+		"epic":
+			return "RARITY_EPIC"
+		"legendary":
+			return "RARITY_LEGENDARY"
+	return ""
+
+
+## Suit ids a victory crate may pay: the Shadat suits, except the free one
+## and the gem-priced legendary suits, which stay a gems purchase.
+static func crate_pool_ids() -> Array:
+	var ids: Array = []
+	for o: Dictionary in CATALOG:
+		if int(o.get("gems", 0)) <= 0 and int(o.price) > 0:
+			ids.append(o.id)
+	return ids
+
+
+## One line naming a victory-crate reward (ProfileData.open_victory_crate),
+## for the celebratory reveal in the inventory and on the results screen.
+static func crate_reward_text(reward: Dictionary) -> String:
+	match str(reward.get("kind", "")):
+		"coins":
+			return TranslationServer.translate("CRATE_REWARD_COINS") % int(reward.amount)
+		"gems":
+			return TranslationServer.translate("CRATE_REWARD_GEMS") % int(reward.amount)
+		"outfit":
+			var outfit := by_id(str(reward.id))
+			var suit := TranslationServer.translate(str(outfit.get("name", reward.id)))
+			return TranslationServer.translate("CRATE_REWARD_OUTFIT") % suit
+		"upgrade":
+			var weapon := TranslationServer.translate("WEAPON_" + str(reward.id).to_upper())
+			return TranslationServer.translate("CRATE_REWARD_UPGRADE") % [weapon, int(reward.level)]
+	return ""

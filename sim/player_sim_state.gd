@@ -43,6 +43,10 @@ var weapon_slot: int = 0
 var switch_ticks: int = 0
 var weapons := PackedInt32Array()
 var mag := PackedInt32Array()
+## Extra magazine rounds per slot from weapon upgrades (MX1, offline only;
+## SimWorld sets it at spawn/pickup, 0 for everyone online — it is not in
+## the snapshot protocol, so it must stay 0 in networked matches).
+var mag_bonus := PackedInt32Array()
 var reserve := PackedInt32Array()
 var cooldown := PackedInt32Array()
 var reload := PackedInt32Array()
@@ -71,6 +75,8 @@ func init_weapons(loadout: Array[WeaponData]) -> void:
 	var n := loadout.size()
 	weapons.resize(n)
 	mag.resize(n)
+	mag_bonus.resize(n)
+	mag_bonus.fill(0)
 	reserve.resize(n)
 	cooldown.resize(n)
 	reload.resize(n)
@@ -153,6 +159,7 @@ func copy() -> PlayerSimState:
 	s.switch_ticks = switch_ticks
 	s.weapons = weapons.duplicate()
 	s.mag = mag.duplicate()
+	s.mag_bonus = mag_bonus.duplicate()
 	s.reserve = reserve.duplicate()
 	s.cooldown = cooldown.duplicate()
 	s.reload = reload.duplicate()

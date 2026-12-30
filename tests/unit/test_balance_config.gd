@@ -7,7 +7,8 @@ func test_files_load() -> void:
 	assert_not_null(Balance.PLAYER)
 	assert_not_null(Balance.MODES)
 	assert_not_null(BotBrain.CONFIG)
-	assert_gt(Balance.PLAYER.max_shield, 0.0)
+	assert_eq(Balance.PLAYER.max_shield + Balance.PLAYER.max_health, 150.0,
+			"150 total: 50 shield + 100 health")
 	assert_gt(Balance.MODES.ffa_score_limit, 0)
 
 

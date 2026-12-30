@@ -14,6 +14,7 @@ const ALL: Array[WeaponData] = [
 	preload("res://data/weapons/frag_grenade.tres"),
 	preload("res://data/weapons/melee.tres"),
 	preload("res://data/weapons/flux_smg.tres"),
+	preload("res://data/weapons/lmg.tres"),
 ]
 const PULSE := 0
 const ARC := 1
@@ -24,6 +25,7 @@ const SCATTER := 5
 const FRAG := 6
 const MELEE := 7
 const SMG := 8
+const LMG := 9
 
 
 static func at(index: int) -> WeaponData:

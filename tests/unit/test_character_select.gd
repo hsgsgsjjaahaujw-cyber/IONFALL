@@ -71,7 +71,16 @@ func test_colors() -> void:
 	assert_eq(PlayerVisual.color_for(5, 2), PlayerVisual.PALETTE[2])
 	assert_eq(PlayerVisual.color_for(5, 0), PlayerVisual.AUTO_COLORS[1], "auto: by player id")
 	assert_eq(PlayerVisual.color_for(5, 99), PlayerVisual.AUTO_COLORS[1], "out of range: auto")
-	assert_eq(PlayerVisual.color_for(5, 2, true), PlayerVisual.BOT_COLOR)
+	# Bots wear varied suit colours by id, never one shared skin.
+	assert_eq(PlayerVisual.color_for(5, 2, true),
+			PlayerVisual.BOT_COLORS[5 % PlayerVisual.BOT_COLORS.size()])
+	assert_ne(PlayerVisual.color_for(5, 0, true), PlayerVisual.color_for(6, 0, true),
+			"neighbouring bots differ")
+	# Shop suits point at real palette colours (violet/gold/red included).
+	for o: Dictionary in Outfits.CATALOG:
+		assert_true(int(o.palette) >= 12 and int(o.palette) < PlayerVisual.PALETTE.size(),
+				"%s palette in range" % o.id)
+		assert_eq(PlayerVisual.PALETTE[int(o.palette)], o.main, "%s wears its card colour" % o.id)
 
 
 func test_visual_uses_the_players_character() -> void:
@@ -80,3 +89,30 @@ func test_visual_uses_the_players_character() -> void:
 	v.setup("A", false, Color.CYAN, 0, CharacterRig.selectable_style(1))
 	assert_eq(v.rig_style, CharacterRig.SELECTABLE[1])
 	assert_true(v.rig is MeshyRig and (v.rig as MeshyRig).character == "vanguard")
+
+
+func test_legendary_outfits_catalogue() -> void:
+	# Palette and unlock schedule stay the same length (outfit colours are
+	# bought, level 1 for all of them).
+	assert_eq(Unlocks.COLOR_LEVELS.size(), PlayerVisual.PALETTE.size(),
+			"COLOR_LEVELS matches PALETTE")
+	var expected := {"shadow_assassin": "rare", "fire_warrior": "epic",
+			"future_runner": "epic", "golden_knight": "legendary"}
+	var palettes := {}
+	for o: Dictionary in Outfits.CATALOG:
+		assert_false(palettes.has(int(o.palette)), "%s palette index is unique" % o.id)
+		palettes[int(o.palette)] = o.id
+		assert_ne(tr(o.name), o.name, "%s has a translation" % o.id)
+	for id in expected:
+		var o := Outfits.by_id(id)
+		assert_false(o.is_empty(), "%s is in the shop" % id)
+		assert_eq(str(o.get("rarity", "")), expected[id], "%s rarity" % id)
+		assert_ne(Outfits.rarity_key(o), "", "%s rarity label" % id)
+		assert_eq(PlayerVisual.color_for(1, int(o.palette)), o.main,
+				"%s colour applies in game" % id)
+	assert_gt(int(Outfits.by_id("golden_knight").get("gems", 0)), 0,
+			"legendary suit costs gems")
+	assert_false(Outfits.crate_pool_ids().has("golden_knight"),
+			"legendary suit is not a crate drop")
+	assert_true(Outfits.crate_pool_ids().has("shadow_assassin"),
+			"rare suit can drop from a crate")

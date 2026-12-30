@@ -29,6 +29,9 @@ func test_teams_balance_and_spawn_on_their_side() -> void:
 	assert_eq(counts[1], 3)
 	for p: SimPlayer in server.world.players.values():
 		assert_true(p.team == 0 or p.team == 1)
+		# Opposite sides: team 0 west (x < 0), team 1 east (x > 0).
+		assert_true(p.state.position.x * GameMode.team_side(p.team) > 0.0,
+				"team %d spawns on its own side" % p.team)
 	var roster := Protocol.decode_roster(Protocol.encode_roster(1, server.roster(), server.game_mode, server.world.team_scores))
 	assert_eq(roster.mode, GameMode.TDM)
 	assert_true(roster.players.all(func(r: Dictionary) -> bool: return r.team < 2), "teams in the roster")

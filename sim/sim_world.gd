@@ -41,6 +41,15 @@ var lag_compensation: bool = false
 ## TDM (PLAN §2.4): SimPlayer.team matters; friendly fire is a host setting.
 var teams_enabled: bool = false
 var friendly_fire: bool = false
+## Weapon upgrades (MX1): net_id -> {weapon id (String): damage multiplier}
+## and net_id -> {weapon id (String): extra magazine rounds}. Empty by
+## default; game/match.gd fills these for the local player in OFFLINE
+## matches only. They are deliberately not part of the network protocol:
+## in host/client matches they stay empty, so a bought upgrade is never a
+## silent advantage against other players (online support would need the
+## levels sent in the handshake and applied by the server for everyone).
+var weapon_damage_multipliers: Dictionary = {}
+var weapon_mag_bonuses: Dictionary = {}
 var history: Dictionary = {}  ## net_id -> HitboxHistory
 ## The same history and hitbox tests in native code (native/, PLAN §3.17)
 ## when the extension is loaded; null otherwise (always on the web). It gives
@@ -128,6 +137,23 @@ func configure(seed_value: int, movement: MovementConfig, spawns: Array[Transfor
 	pickup_spots = spots
 	_rng.seed = seed_value
 	_reset_pickups()
+
+
+## Grants player `net_id` weapon upgrades: `multipliers` and `mag_bonuses`
+## map weapon id (String) to a damage multiplier / extra magazine rounds.
+## Offline local player only (see weapon_damage_multipliers). Call before
+## the player spawns so the magazine bonus applies from the first life;
+## damage applies from the next hit either way.
+func set_weapon_upgrades(net_id: int, multipliers: Dictionary, mag_bonuses: Dictionary) -> void:
+	weapon_damage_multipliers[net_id] = multipliers
+	weapon_mag_bonuses[net_id] = mag_bonuses
+
+
+func _mag_bonus_for(net_id: int, w: WeaponData) -> int:
+	if w == null:
+		return 0
+	var bonuses: Dictionary = weapon_mag_bonuses.get(net_id, {})
+	return maxi(int(bonuses.get(String(w.id), 0)), 0)
 
 
 func add_player(net_id: int, weapons: Array[WeaponData], player_name: String, bot: bool) -> SimPlayer:
@@ -600,6 +626,13 @@ func _explode(proj: Projectile, at: Vector3, direct: SimPlayer) -> void:
 func _damage(target: SimPlayer, attacker_id: int, amount: float, headshot: bool, w: WeaponData, action_seq: int) -> void:
 	if not damage_enabled:
 		return
+	# Weapon upgrade (offline only, see weapon_damage_multipliers): scales
+	# every damage path through here — hitscan, melee, direct and splash.
+	# Self-damage is not scaled: an upgrade must not make your own grenade
+	# or rocket hurt you more.
+	if w != null and attacker_id != 0 and attacker_id != target.net_id:
+		var mults: Dictionary = weapon_damage_multipliers.get(attacker_id, {})
+		amount *= float(mults.get(String(w.id), 1.0))
 	var s := target.state
 	var r := Health.apply(s, amount, headshot, w.headshot_multiplier, w.precision)
 	if r.blocked or (r.shield_damage <= 0.0 and r.health_damage <= 0.0 and not r.killed):
@@ -777,6 +810,9 @@ func _take(p: SimPlayer, it: Item) -> void:
 	# Swap the primary: the old one drops (and despawns in 20 s).
 	_drop_slot(p, 0)
 	s.set_slot(0, it.weapon, it.mag, it.reserve)
+	# Raised magazine cap for an upgraded pickup; no free rounds beyond
+	# what the item held (reload tops up from its reserve).
+	s.mag_bonus[0] = _mag_bonus_for(p.net_id, w)
 	s.weapon_slot = 0
 	s.switch_ticks = w.raise_ticks
 	if w.is_power_weapon:
@@ -923,6 +959,12 @@ func _spawn(p: SimPlayer) -> void:
 	Health.reset(s, p.max_shield)
 	_damage_log.erase(p.net_id)
 	s.init_weapons(p.loadout)
+	# Weapon upgrade magazine bonus (offline only): start each slot full at
+	# the raised capacity; WeaponSim reloads up to it via state.mag_bonus.
+	for slot in s.weapons.size():
+		var bonus := _mag_bonus_for(p.net_id, s.weapon(slot))
+		s.mag_bonus[slot] = bonus
+		s.mag[slot] += bonus
 	p.apply_stance_shape(s.stance)
 	p.global_position = s.position
 	_emit("s:%d:%d" % [p.net_id, s.life_gen], "spawn", {"player": p.net_id, "position": s.position, "yaw": s.yaw})
@@ -936,8 +978,21 @@ func _choose_spawn(for_id: int) -> Transform3D:
 	_recent_deaths = _recent_deaths.filter(func(d: Array) -> bool: return tick - d[1] <= RECENT_DEATH_TICKS)
 	var scored: Array = []
 	var me: SimPlayer = players.get(for_id)
+	# Team modes spawn on opposite sides: team 0 west, team 1 east (the
+	# flag bases sit at those extremes). Hard-filter to the team's own
+	# half whenever the map offers a spawn there; a one-sided map falls
+	# back to scoring every point as before.
+	var own_side := 0.0
+	if teams_enabled and me != null and me.team < 2:
+		var side := GameMode.team_side(me.team)
+		for t in spawn_points:
+			if t.origin.x * side > 0.0:
+				own_side = side
+				break
 	for i in spawn_points.size():
 		var pos := spawn_points[i].origin
+		if own_side != 0.0 and pos.x * own_side <= 0.0:
+			continue
 		var nearest := 50.0
 		var visible := 0
 		var close_visible := 0  ## enemies in sight within 20 m: an almost certain spawn kill
@@ -978,14 +1033,15 @@ func _choose_spawn(for_id: int) -> Transform3D:
 	return spawn_points[pick]
 
 
-## TDM spawn scoring (PLAN §2.5): near teammates, away from the enemy half.
+## TDM spawn scoring (PLAN §2.5): near teammates, and deeper into the
+## team's own half (towards its flag base) rather than mid-map. The
+## enemy half itself is filtered out in _choose_spawn.
 func _team_spawn_bonus(p: SimPlayer, pos: Vector3) -> float:
 	var bonus := 0.0
 	for other: SimPlayer in players.values():
 		if other != p and other.team == p.team and other.state.alive and pos.distance_to(other.state.position) < 15.0:
 			bonus += 4.0
-	if signf(pos.x) == -GameMode.team_side(p.team) and absf(pos.x) > 4.0:
-		bonus -= 30.0
+	bonus += clampf(pos.x * GameMode.team_side(p.team), 0.0, 30.0) * 0.3
 	return bonus
 
 

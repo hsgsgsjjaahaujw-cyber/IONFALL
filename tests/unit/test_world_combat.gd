@@ -55,32 +55,32 @@ func _of_type(events: Array[Dictionary], type: String) -> Array[Dictionary]:
 	return events.filter(func(e: Dictionary) -> bool: return e.type == type)
 
 
-func test_pulse_rifle_body_shots_kill_in_12() -> void:
+func test_pulse_rifle_body_shots_kill_in_5() -> void:
 	_aim_at(1.2)
-	var events := _fire_ticks(66 + 1)
+	var events := _fire_ticks(24 + 1)
 	var hits := _of_type(events, "hit")
-	assert_eq(hits.size(), 12, "12 body hits")
-	assert_true(hits[-1].killed, "the 12th shot kills")
+	assert_eq(hits.size(), 5, "5 body hits x30 against 150 total")
+	assert_true(hits[-1].killed, "the 5th shot kills")
 	assert_false(target.state.alive)
 	assert_eq(world.scores[1], 1)
 
 
 func test_headshots_after_shield_break_kill_faster() -> void:
 	_aim_at(1.2)
-	_fire_ticks(31)  # 6 shots: shield broken
+	_fire_ticks(7)  # 2 shots x30: shield broken, 90 health left
 	assert_eq(target.state.shield, 0.0)
 	_aim_at(1.62)
-	var events := _fire_ticks(24)
-	assert_false(target.state.alive, "4 headshots finish 92 health")
+	var events := _fire_ticks(12)
+	assert_false(target.state.alive, "2 headshots x45 finish 90 health")
 	assert_true(_of_type(events, "hit")[-1].headshot)
 
 
 func test_respawn_after_180_ticks_with_new_generations() -> void:
 	_aim_at(1.2)
-	_fire_ticks(67)
+	_fire_ticks(25)  # dead on the 5th shot, tick 24 of the burst
 	var gen := target.state.life_gen
 	var disc := target.state.discontinuity_gen
-	_fire_ticks(Balance.MODES.ffa_respawn_ticks - 1, 0)
+	_fire_ticks(Balance.MODES.ffa_respawn_ticks - 2, 0)
 	assert_false(target.state.alive)
 	var events := _fire_ticks(1, 0)
 	assert_true(target.state.alive)
@@ -105,7 +105,7 @@ func test_rocket_self_damage_and_suicide_score() -> void:
 	_fire_ticks(40, 0)
 	input.pitch = -1.2  # at own feet
 	_fire_ticks(5, 0, [Action.FIRE])
-	assert_lt(shooter.state.shield, 100.0, "self splash at 50%")
+	assert_lt(shooter.state.shield, Balance.PLAYER.max_shield, "self splash at 50%")
 	assert_true(shooter.state.alive, "one rocket at own feet doesn't kill")
 	_fire_ticks(60, 0)  # launcher cooldown (60 ticks between shots)
 	shooter.state.shield = 0.0

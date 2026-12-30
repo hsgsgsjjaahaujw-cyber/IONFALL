@@ -12,18 +12,31 @@ static var style: String = "sentinel"
 const PALETTE := [Color(0, 0, 0, 0), Color(0.31, 0.89, 1.0), Color(1.0, 0.55, 0.2), Color(0.36, 0.95, 0.5),
 		Color(0.62, 0.45, 1.0), Color(1.0, 0.3, 0.35), Color(1.0, 0.85, 0.25), Color(1.0, 0.45, 0.8),
 		Color(0.92, 0.95, 1.0), Color(0.2, 0.95, 0.8), Color(0.55, 0.6, 0.7), Color(1.0, 0.36, 0.1),
-		# MX1 outfit suits (Outfits.CATALOG, indices 12-17): desert, olive,
-		# night, urban, gold, crimson.
+		# MX1 outfit suits (Outfits.CATALOG, indices 12-24): desert, olive,
+		# night, urban, gold, crimson, royal violet, royal gold, scarlet,
+		# shadow assassin, fire warrior, future runner, golden knight.
 		Color(0.76, 0.66, 0.45), Color(0.38, 0.44, 0.26), Color(0.13, 0.15, 0.2),
-		Color(0.45, 0.48, 0.52), Color(0.85, 0.66, 0.25), Color(0.55, 0.14, 0.16)]
+		Color(0.45, 0.48, 0.52), Color(0.85, 0.66, 0.25), Color(0.55, 0.14, 0.16),
+		Color(0.5, 0.22, 1.0), Color(1.0, 0.78, 0.15), Color(0.9, 0.12, 0.18),
+		Color(0.07, 0.05, 0.12), Color(0.95, 0.32, 0.05), Color(0.05, 0.85, 0.9),
+		Color(0.98, 0.72, 0.12)]
 const AUTO_COLORS := [Color(0.55, 0.45, 1.0), Color(0.3, 0.85, 0.5), Color(0.95, 0.4, 0.6), Color(0.9, 0.85, 0.3)]
-const BOT_COLOR := Color(0.95, 0.5, 0.2)
+## Bots each wear their own suit colour (by id), never one shared skin:
+## violet, teal, scarlet, gold, olive, sky, magenta, desert.
+const BOT_COLORS := [Color(0.5, 0.25, 0.95), Color(0.1, 0.75, 0.7), Color(0.85, 0.2, 0.25),
+		Color(0.9, 0.7, 0.2), Color(0.4, 0.55, 0.25), Color(0.3, 0.55, 0.95),
+		Color(0.9, 0.35, 0.75), Color(0.7, 0.55, 0.35)]
+const BOT_COLOR := Color(0.95, 0.5, 0.2)  ## legacy fallback only
+## Overhead relation marker colours (relative to the viewer, every mode):
+## allies green, enemies red. The shape still tells the teams apart.
+const ALLY_COLOR := Color(0.25, 1.0, 0.45)
+const ENEMY_COLOR := Color(1.0, 0.22, 0.25)
 
 
 ## The colour of player `id` with palette pick `pick` (0 = auto).
 static func color_for(id: int, pick: int, is_bot: bool = false) -> Color:
 	if is_bot:
-		return BOT_COLOR
+		return BOT_COLORS[posmod(id, BOT_COLORS.size())]
 	if pick > 0 and pick < PALETTE.size():
 		return PALETTE[pick]
 	return AUTO_COLORS[posmod(id, AUTO_COLORS.size())]
@@ -36,6 +49,7 @@ var color := Color.WHITE
 var nameplate_text := ""
 var nameplate_color := Color.WHITE
 var nameplate_team := -1
+var nameplate_ally := false  ## relation to the viewer (marker colour)
 var nameplate_shown := true
 var bar_fraction := 1.0
 var bar_on_shield := true
@@ -66,8 +80,10 @@ const BODY_RADIUS := 1.2
 
 
 ## `variant` picks the character model (e.g. one astronaut per player);
-## `p_style` the body (CharacterRig.STYLES), else `style`.
-func setup(display_name: String, is_bot: bool, p_color: Color, variant: int = 0, p_style: String = "") -> void:
+## `p_style` the body (CharacterRig.STYLES), else `style`. `accessory`
+## adds the premium suits' glowing shoulder beacon (one small mesh).
+func setup(display_name: String, is_bot: bool, p_color: Color, variant: int = 0, p_style: String = "",
+		accessory: bool = false) -> void:
 	color = p_color
 	rig_style = p_style if not p_style.is_empty() else style
 	rig = CharacterRig.create(rig_style, variant)
@@ -91,6 +107,24 @@ func setup(display_name: String, is_bot: bool, p_color: Color, variant: int = 0,
 	_shell.position.y = 0.95
 	_shell.visible = false
 	add_child(_shell)
+	if accessory:
+		var beacon := MeshInstance3D.new()
+		var ball := SphereMesh.new()
+		ball.radius = 0.07
+		ball.height = 0.14
+		ball.radial_segments = 12
+		ball.rings = 6
+		beacon.mesh = ball
+		var mat := StandardMaterial3D.new()
+		var glow := p_color.lightened(0.45)
+		mat.albedo_color = glow
+		mat.emission_enabled = true
+		mat.emission = glow
+		mat.emission_energy_multiplier = 2.0
+		beacon.material_override = mat
+		beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		beacon.position = Vector3(0.38, 1.52, 0.0)
+		add_child(beacon)
 	RenderLayers.mark_dynamic(self)
 
 
@@ -179,6 +213,18 @@ func set_team(team: int, c: Color) -> void:
 		return
 	nameplate_team = team
 	nameplate_color = c
+
+
+## Relation to the viewer, in every mode: an ally gets a green marker and
+## name, an enemy a red one (FFA/elimination: everyone else is red).
+## Team modes keep their team shape; without one, ally = diamond and
+## enemy = triangle, so it is never colour alone. Nameplates still hide
+## behind walls, so a red marker only shows on an enemy actually seen.
+func set_relation(ally: bool) -> void:
+	nameplate_ally = ally
+	nameplate_color = ALLY_COLOR if ally else ENEMY_COLOR
+	if nameplate_team < 0:
+		nameplate_team = 0 if ally else 1
 
 
 ## Hit feedback: a white flash on the body (brighter when the shield breaks)

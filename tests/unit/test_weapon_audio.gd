@@ -4,7 +4,7 @@ extends GutTest
 ## echoes or a layered sub-boom, and no two weapons sound the same.
 
 const WEAPONS := ["pulse_rifle", "burst_rifle", "flux_smg", "scatter_gun",
-		"rail_sniper", "mag_pistol", "arc_launcher", "frag_grenade", "melee"]
+		"rail_sniper", "mag_pistol", "arc_launcher", "frag_grenade", "melee", "lmg"]
 
 
 func test_every_weapon_has_a_voice() -> void:
@@ -39,6 +39,10 @@ func test_weapon_characters() -> void:
 	assert_lt(arc.pitch, scatter.pitch, "launcher is the heaviest voice")
 	assert_true(arc.has("layer") and arc.has("echoes"), "launcher thumps and echoes")
 	assert_gt(pistol.cutoff, scatter.cutoff, "pistol crack stays bright, shotgun is muffled")
+	var lmg := GameAudio.weapon_profile("lmg")
+	assert_lt(lmg.pitch, GameAudio.weapon_profile("pulse_rifle").pitch,
+			"M249 chugs lower than the M416 stream it reuses")
+	assert_true(lmg.has("layer"), "M249 gets the sub-boom layer")
 
 
 func test_sniper_echoes_are_scheduled() -> void:

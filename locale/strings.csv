@@ -368,6 +368,7 @@ TAG_SCATTER,SCATTER,مبعثر
 TAG_SMG,SMG,رشاش خفيف
 TAG_FRAG,FRAG,شظايا
 TAG_MELEE,MELEE,قريب
+TAG_LMG,LMG,رشاش ثقيل
 TAG_FALL,FALL,سقوط
 NET_ONLINE_UNREACHABLE,Couldn't connect to the host over the internet. Check your connection and try again.,تعذر الاتصال بالمضيف عبر الإنترنت. تحقق من اتصالك وحاول مجددًا.
 LOADING_MAP,Loading the map,جارٍ تحميل الخريطة
@@ -428,6 +429,7 @@ WEAPON_ARC_LAUNCHER,RPG Launcher,قاذف RPG
 WEAPON_MAG_PISTOL,P92 Pistol,مسدس P92
 WEAPON_FRAG_GRENADE,Frag Grenade,قنبلة يدوية
 WEAPON_MELEE,Combat Knife,سكين قتال
+WEAPON_LMG,M249 LMG,رشاش ثقيل M249
 LOBBY_CHOOSE_MODE,Choose game mode,اختر وضع اللعب
 LOBBY_QUICK_START,Quick Play — Start,لعب سريع — ابدأ
 LOBBY_MODE_TDM,Team Battle,معركة جماعية
@@ -444,6 +446,11 @@ LOBBY_WEAPON_META,Magazine %d · Kills %d,المخزن %d · القتلات %d
 LOBBY_STAT_DAMAGE,Damage,الضرر
 LOBBY_STAT_RATE,Fire rate,سرعة الإطلاق
 LOBBY_STAT_RANGE,Range,المدى
+LOBBY_WEAPON_BALANCE,Your Shadat: %d · Upgrades apply in offline matches,شداتك: %d · الترقيات تعمل في مباريات الأوفلاين
+LOBBY_WEAPON_LEVEL,Level %d/%d,المستوى %d/%d
+LOBBY_WEAPON_EFFECT,+%d%% damage · Magazine %d,+%d%% ضرر · المخزن %d
+LOBBY_WEAPON_UPGRADE,Upgrade · %d Shadat,ترقية · %d شدة
+LOBBY_WEAPON_MAX,Max level,أقصى مستوى
 LOBBY_INVENTORY,Inventory & Gifts,المخزون والهدايا
 LOBBY_INVENTORY_SUB,"Your crates, currency and progress",صناديقك وعملتك وتقدمك
 LOBBY_ITEM_SHADAT,Shadat,شدات
@@ -473,3 +480,37 @@ MAP_VILLAGE,Village,القرية
 MAP_VILLAGE_BLURB,"Houses, market, minaret and fields",بيوت وسوق ومئذنة وحقول
 MODE_ELIM,Elimination,إقصاء
 HUD_ALIVE,%d alive,%d أحياء
+OUTFIT_ROYAL_VIOLET,Royal Violet,البنفسجي الملكي
+OUTFIT_SCARLET,Scarlet Flame,الأحمر الناري
+OUTFIT_ROYAL_GOLD,Royal Gold,الذهبي الملكي
+OUTFIT_SHADOW_ASSASSIN,Shadow Assassin,الظل القاتل
+OUTFIT_FIRE_WARRIOR,Fire Warrior,محارب النار
+OUTFIT_FUTURE_RUNNER,Future Runner,العداء المستقبلي
+OUTFIT_GOLDEN_KNIGHT,Golden Knight,الفرسان الذهبي
+UNLOCK_COLOR_18,Royal Violet outfit,بدلة البنفسجي الملكي
+UNLOCK_COLOR_19,Royal Gold outfit,بدلة الذهبي الملكي
+UNLOCK_COLOR_20,Scarlet Flame outfit,بدلة الأحمر الناري
+UNLOCK_COLOR_21,Shadow Assassin outfit,بدلة الظل القاتل
+UNLOCK_COLOR_22,Fire Warrior outfit,بدلة محارب النار
+UNLOCK_COLOR_23,Future Runner outfit,بدلة العداء المستقبلي
+UNLOCK_COLOR_24,Golden Knight outfit,بدلة الفرسان الذهبي
+RARITY_RARE,Rare,نادر
+RARITY_EPIC,Epic,ملحمي
+RARITY_LEGENDARY,Legendary,أسطوري
+SHOP_GEMS,Gems: %d,الجواهر: %d
+SHOP_BUY_GEMS,Buy · %d Gems,شراء · %d جوهرة
+SHOP_NOT_ENOUGH_GEMS,Not enough gems yet — win matches and open crates,جواهرك ما تكفي بعد — افُز بالمباريات وافتح الصناديق
+CRATE_TITLE,Victory Crates,صناديق الانتصار
+CRATE_SUB,"Win a match to earn a crate. Open it for Shadat, gems, a suit or a free weapon upgrade.",افُز بمباراة لتكسب صندوقًا. افتحه لتحصل على شدات أو جواهر أو بدلة أو ترقية سلاح مجانية.
+CRATE_WON,You won a victory crate!,كسبت صندوق انتصار!
+CRATE_OPEN,Open crate (x%d),افتح الصندوق (×%d)
+CRATE_BUY,Buy crate · %d Gems,اشترِ صندوقًا · %d جوهرة
+CRATE_BOUGHT,Extra crate added!,أُضيف صندوق إضافي!
+CRATE_NONE,No crates yet — win a match first,ما عندك صناديق بعد — افُز بمباراة أولًا
+CRATE_REWARD_COINS,+%d Shadat!,+%d شدة!
+CRATE_REWARD_GEMS,+%d Gems!,+%d جوهرة!
+CRATE_REWARD_OUTFIT,New suit: %s!,بدلة جديدة: %s!
+CRATE_REWARD_UPGRADE,%s upgraded to level %d free!,%s ترقّى للمستوى %d مجانًا!
+LOBBY_ITEM_CRATES,Victory crates,صناديق انتصار
+LOBBY_WEAPON_ADOPT,Adopt as primary,اعتماد كسلاح أساسي
+LOBBY_WEAPON_ADOPTED,Adopted ✓,معتمد ✓

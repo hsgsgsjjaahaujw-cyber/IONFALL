@@ -327,10 +327,12 @@ static func spawn_points() -> Array[Transform3D]:
 	return out
 
 
-## Pickup spots: the Rail Sniper on the minaret platform, power weapons
-## at the ends of the north-south street, rifles on the house roofs,
-## grenades at the market stalls and on the main street. Every spot sits
-## on solid floor with headroom (test_pickup_spots).
+## Pickup spots: the Rail Sniper on the minaret platform, the RPG and
+## shotgun at the ends of the north-south street, AKM/MP5 on the house
+## roofs, M249/M416 in the watch towers, pistols on the main street,
+## grenades at the market stalls and on the main street: every gun in
+## the game is in a crate here. Every spot sits on solid floor with
+## headroom (test_pickup_spots).
 static func pickup_spots() -> Array:
 	var out := [
 		{"weapon": &"rail_sniper", "position": Vector3(3.4, PLATFORM, 0), "respawn_ticks": 7200},
@@ -341,6 +343,10 @@ static func pickup_spots() -> Array:
 		for sz in [-1.0, 1.0]:
 			out.append({"weapon": &"burst_rifle" if sx * sz > 0.0 else &"flux_smg",
 					"position": Vector3(16.5 * sx, ROOF, 14.5 * sz), "respawn_ticks": 3600})
+			out.append({"weapon": &"lmg" if sx * sz > 0.0 else &"pulse_rifle",
+					"position": Vector3(9.5 * sx, DECK, 9.5 * sz), "respawn_ticks": 3600})
+			out.append({"weapon": &"mag_pistol",
+					"position": Vector3(16 * sx, 0, 8 * sz), "respawn_ticks": 2400})
 			out.append({"weapon": &"grenade", "position": Vector3(5.2 * sx, 0, 15 * sz),
 					"respawn_ticks": 1200})
 		out.append({"weapon": &"grenade", "position": Vector3(20.5 * sx, 0, 0),

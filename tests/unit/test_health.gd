@@ -2,12 +2,14 @@ extends GutTest
 
 
 func _state() -> PlayerSimState:
-	return PlayerSimState.new()
+	var s := PlayerSimState.new()
+	Health.reset(s)  # 50 shield + 100 health (data/player.tres)
+	return s
 
 
 func test_shield_absorbs_first_and_overflow_goes_to_health() -> void:
 	var s := _state()
-	Health.apply(s, 90.0, false, 1.5, false)
+	Health.apply(s, 40.0, false, 1.5, false)
 	assert_eq(s.shield, 10.0)
 	assert_eq(s.health, 100.0)
 	Health.apply(s, 30.0, false, 1.5, false)
@@ -26,13 +28,13 @@ func test_headshot_multiplier_only_applies_to_health_damage() -> void:
 
 func test_precision_headshot_goes_through_shield() -> void:
 	var s := _state()
-	var r := Health.apply(s, 110.0, true, 2.0, true)
-	assert_true(r.killed, "Rail Sniper headshot (110 x2 = 220) kills from full")
+	var r := Health.apply(s, 120.0, true, 2.0, true)
+	assert_true(r.killed, "AWM headshot (120 x2 = 240) kills from full")
 
 
 func test_regen_delays_are_in_ticks() -> void:
 	var s := _state()
-	Health.apply(s, 150.0, false, 1.0, false)
+	Health.apply(s, 120.0, false, 1.0, false)
 	for i in Balance.PLAYER.shield_delay_ticks:
 		Health.tick_regen(s)
 	assert_eq(s.shield, 0.0, "no shield regen during the 300-tick delay")
@@ -42,20 +44,20 @@ func test_regen_delays_are_in_ticks() -> void:
 
 func test_health_waits_for_a_full_shield() -> void:
 	var s := _state()
-	Health.apply(s, 150.0, false, 1.0, false)
-	# 5 s delay, then 10 s to refill the shield at 10/s.
-	for i in Balance.PLAYER.shield_delay_ticks + 599:
+	Health.apply(s, 120.0, false, 1.0, false)
+	# 5 s delay, then 5 s to refill the 50 shield at 10/s.
+	for i in Balance.PLAYER.shield_delay_ticks + 299:
 		Health.tick_regen(s)
-	assert_eq(s.health, 50.0, "no health regen while the shield is recharging")
+	assert_eq(s.health, 30.0, "no health regen while the shield is recharging")
 	assert_lt(s.shield, Balance.PLAYER.max_shield)
 	Health.tick_regen(s)
-	assert_eq(s.shield, Balance.PLAYER.max_shield, "shield full after 10 s")
-	assert_almost_eq(s.health, 50.0 + 5.0 / 60.0, 0.001, "then health at 5/s, from that tick")
+	assert_eq(s.shield, Balance.PLAYER.max_shield, "shield full after 5 s")
+	assert_almost_eq(s.health, 30.0 + 5.0 / 60.0, 0.001, "then health at 5/s, from that tick")
 
 
 func test_damage_resets_both_regen_timers() -> void:
 	var s := _state()
-	Health.apply(s, 150.0, false, 1.0, false)
+	Health.apply(s, 120.0, false, 1.0, false)
 	for i in 300:
 		Health.tick_regen(s)
 	Health.apply(s, 1.0, false, 1.0, false)

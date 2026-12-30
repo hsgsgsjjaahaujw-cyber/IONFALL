@@ -153,8 +153,15 @@ static func profile_color() -> int:
 	return i if Unlocks.color_level(i) <= Unlocks.level() else 0
 
 
-## The chosen primary weapon (Loadouts.PRIMARIES index).
+## The chosen primary weapon (Loadouts.PRIMARIES index): the adopted weapon
+## from the weapons screen (profile "primary_weapon", e.g. the M249) when
+## one is set, else the Settings pick. This index travels in the handshake
+## and the respawn loadout message, so the adopted weapon is also the spawn
+## weapon online (current builds; older servers clamp the index).
 static func profile_primary() -> int:
+	var adopted := Loadouts.index_of_id(Profile.data.primary_weapon())
+	if adopted >= 0:
+		return adopted
 	var v: Variant = Settings.get_value("profile", "primary")
 	return clampi(v if v is int else 0, 0, Loadouts.PRIMARIES.size() - 1)
 
