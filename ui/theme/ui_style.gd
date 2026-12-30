@@ -106,9 +106,8 @@ static func panel(bg: Color = PANEL, accent: Color = ACCENT, margin: float = 20.
 	s.content_margin_right = margin
 	s.content_margin_top = margin
 	s.content_margin_bottom = margin
-	s.shadow_color = Color(accent, 0.28)
-	s.shadow_size = 10
-	s.shadow_offset = Vector2(0, 3)
+	# StyleBoxTexture has no shadow properties (those are StyleBoxFlat's);
+	# the accent glow is baked into the gradient texture's border instead.
 	return s
 
 
