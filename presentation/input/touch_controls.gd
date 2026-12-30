@@ -453,7 +453,7 @@ func _icon(id: String, c: Vector2, s: float, col: Color) -> void:
 	if id == "swap":
 		# Code-drawn pair of opposing arrows: switch weapon.
 		for dir in [-1.0, 1.0]:
-			var y := c.y + dir * s * 0.38
+			var y: float = c.y + dir * s * 0.38
 			draw_line(Vector2(c.x - s * 0.75, y), Vector2(c.x + s * 0.75, y), col, s * 0.16)
 			var tip := Vector2(c.x - dir * s * 0.75, y)
 			draw_colored_polygon(PackedVector2Array([tip,

@@ -140,8 +140,8 @@ static func cylinders() -> Array:
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
 			# Corner towers of the perimeter wall, with conical caps.
-			var cx := 35.0 * sx
-			var cz := 25.0 * sz
+			var cx: float = 35.0 * sx
+			var cz: float = 25.0 * sz
 			out.append([Kind.TOWER, Vector3(cx, 3.75, cz), 2.2, 2.0, 7.5, Vector3.ZERO])
 			out.append([Kind.TRIM, Vector3(cx, 7.6, cz), 2.45, 2.45, 0.3, Vector3.ZERO])
 			out.append([Kind.DOME, Vector3(cx, 8.55, cz), 2.6, 0.1, 1.7, Vector3.ZERO])
