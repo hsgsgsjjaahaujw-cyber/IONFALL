@@ -80,7 +80,7 @@ func test_respawn_after_180_ticks_with_new_generations() -> void:
 	_fire_ticks(25)  # dead on the 5th shot, tick 24 of the burst
 	var gen := target.state.life_gen
 	var disc := target.state.discontinuity_gen
-	_fire_ticks(Balance.MODES.ffa_respawn_ticks - 2, 0)
+	_fire_ticks(Balance.MODES.ffa_respawn_ticks - 1, 0)
 	assert_false(target.state.alive)
 	var events := _fire_ticks(1, 0)
 	assert_true(target.state.alive)

@@ -51,6 +51,11 @@ static func tick_regen(s: PlayerSimState, max_shield: float = Balance.PLAYER.max
 		s.shield_delay_ticks -= 1
 	else:
 		s.shield = minf(max_shield, s.shield + Balance.PLAYER.shield_regen_per_tick())
+		# Snap float accumulation (300 ticks of 10/60 lands at 49.999...):
+		# a shield that is a hair under full counts as full, so health
+		# regen starts on the tick the shield finishes, not one later.
+		if max_shield - s.shield < 0.0001:
+			s.shield = max_shield
 	if s.health_delay_ticks > 0:
 		s.health_delay_ticks -= 1
 	elif s.shield >= max_shield:
