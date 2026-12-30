@@ -1,16 +1,21 @@
 class_name GameMode
 extends RefCounted
-## Match modes (PLAN §2.4): free-for-all, team deathmatch, capture the flag
-## and co-op waves. Victory is a score: a player's in FFA, a team's in the
-## team modes (kills in TDM, captures in CTF, waves cleared in co-op).
+## Match modes (PLAN §2.4): free-for-all, team deathmatch, capture the flag,
+## co-op waves and elimination. Victory is a score: a player's in FFA, a
+## team's in the team modes (kills in TDM, captures in CTF, waves cleared
+## in co-op). Elimination has no score victory and no respawn: the last
+## combatant standing wins (kills still score for the results table).
 
-enum { FFA, TDM, CTF, WAVES }
+enum { FFA, TDM, CTF, WAVES, ELIM }
 
 ## Appended only: the index goes over the wire.
-const IDS := ["ffa", "tdm", "ctf", "waves"]
-const NAME_KEYS := ["MODE_FFA", "MODE_TDM", "MODE_CTF", "MODE_WAVES"]
+const IDS := ["ffa", "tdm", "ctf", "waves", "elim"]
+const NAME_KEYS := ["MODE_FFA", "MODE_TDM", "MODE_CTF", "MODE_WAVES", "MODE_ELIM"]
 ## Short names for the mode choice buttons.
-const CHIP_KEYS := ["MODE_FFA", "MODE_TDM_SHORT", "MODE_CTF_SHORT", "MODE_WAVES"]
+const CHIP_KEYS := ["MODE_FFA", "MODE_TDM_SHORT", "MODE_CTF_SHORT", "MODE_WAVES", "MODE_ELIM"]
+## Elimination: nobody respawns, so a dead player's respawn tick is this
+## far away (the HUD shows the alive count instead of a countdown).
+const NO_RESPAWN_TICKS := 0x7FFFFFFF
 ## Team 0 (cyan) spawns on the west half, team 1 (orange) on the east. In
 ## co-op the humans are team 0 and the waves team 1.
 ## The colours a host can give a team; team 0 defaults to the first, team 1
@@ -43,7 +48,10 @@ static func is_team_mode(mode: int) -> bool:
 
 
 ## The score that wins: kills (FFA), team kills (TDM), captures (CTF),
-## waves cleared (co-op); Balance.MODES (data/modes.tres).
+## waves cleared (co-op); Balance.MODES (data/modes.tres). Elimination is
+## won by survival, not score, so its limit is never reached (the server
+## ends it when at most one combatant stands; the time limit then picks
+## the leading survivor).
 static func score_limit(mode: int) -> int:
 	match mode:
 		TDM:
@@ -52,12 +60,17 @@ static func score_limit(mode: int) -> int:
 			return Balance.MODES.ctf_score_limit
 		WAVES:
 			return Balance.MODES.wave_count
+		ELIM:
+			return NO_RESPAWN_TICKS
 	return Balance.MODES.ffa_score_limit
 
 
 ## Respawn delay (PLAN §2.5), from Balance.MODES (co-op: only while a
 ## teammate stands, and at once when a wave is cleared; see WaveDirector).
+## Elimination never respawns.
 static func respawn_ticks(mode: int) -> int:
+	if mode == ELIM:
+		return NO_RESPAWN_TICKS
 	return Balance.MODES.ffa_respawn_ticks if mode == FFA else Balance.MODES.team_respawn_ticks
 
 

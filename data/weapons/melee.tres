@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = &"melee"
-display_name = "Melee"
+display_name = "Knife"
 fire_mode = 1
 ticks_between_shots = 54
 damage = 70.0

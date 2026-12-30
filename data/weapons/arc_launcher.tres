@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = &"arc_launcher"
-display_name = "Arc Launcher"
+display_name = "RPG"
 fire_mode = 3
 is_power_weapon = true
 ticks_between_shots = 60

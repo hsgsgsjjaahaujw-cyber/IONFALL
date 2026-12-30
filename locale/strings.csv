@@ -419,12 +419,57 @@ PROFILE_TILE_MATCHES,Matches,المباريات
 PROFILE_TILE_WINS_TOTAL,Wins,مرات الفوز
 PROFILE_TILE_KILLS,Total kills,مجموع القتلات
 PROFILE_TILE_DEATHS,Total deaths,مجموع الموتات
-WEAPON_PULSE_RIFLE,Pulse Rifle,بندقية النبض
-WEAPON_BURST_RIFLE,Burst Rifle,بندقية الرشق
-WEAPON_FLUX_SMG,Flux SMG,رشاش فلوكس
-WEAPON_SCATTER_GUN,Scatter Gun,بندقية الشظايا
-WEAPON_RAIL_SNIPER,Rail Sniper,قناص الريل
-WEAPON_ARC_LAUNCHER,Arc Launcher,قاذف القوس
-WEAPON_MAG_PISTOL,Mag Pistol,مسدس ماغ
-WEAPON_FRAG_GRENADE,Frag Grenade,قنبلة شظايا
-WEAPON_MELEE,Melee,سلاح قريب
+WEAPON_PULSE_RIFLE,M416,M416
+WEAPON_BURST_RIFLE,AKM,AKM
+WEAPON_FLUX_SMG,MP5 SMG,رشاش MP5
+WEAPON_SCATTER_GUN,S686 Shotgun,شوتجن S686
+WEAPON_RAIL_SNIPER,AWM Sniper,قناص AWM
+WEAPON_ARC_LAUNCHER,RPG Launcher,قاذف RPG
+WEAPON_MAG_PISTOL,P92 Pistol,مسدس P92
+WEAPON_FRAG_GRENADE,Frag Grenade,قنبلة يدوية
+WEAPON_MELEE,Combat Knife,سكين قتال
+LOBBY_CHOOSE_MODE,Choose game mode,اختر وضع اللعب
+LOBBY_QUICK_START,Quick Play — Start,لعب سريع — ابدأ
+LOBBY_MODE_TDM,Team Battle,معركة جماعية
+LOBBY_MODE_TDM_SUB,War City · teams,مدينة الحرب · فرق
+LOBBY_MODE_ELIM,Elimination,باتل رويال إقصاء
+LOBBY_MODE_ELIM_SUB,Last survivor wins,آخر ناجٍ يفوز
+LOBBY_MODE_WAVES,Zombies / Waves,الزومبي / الموجات
+LOBBY_MODE_WAVES_SUB,Co-op waves,موجات تعاونية
+LOBBY_MODE_FFA,Village Battle,معركة القرية
+LOBBY_MODE_FFA_SUB,Free for all,الكل ضد الكل
+LOBBY_WEAPONS,Weapons,الأسلحة
+LOBBY_WEAPONS_SUB,Your military arsenal,ترسانتك العسكرية
+LOBBY_WEAPON_META,Magazine %d · Kills %d,المخزن %d · القتلات %d
+LOBBY_STAT_DAMAGE,Damage,الضرر
+LOBBY_STAT_RATE,Fire rate,سرعة الإطلاق
+LOBBY_STAT_RANGE,Range,المدى
+LOBBY_INVENTORY,Inventory & Gifts,المخزون والهدايا
+LOBBY_INVENTORY_SUB,"Your crates, currency and progress",صناديقك وعملتك وتقدمك
+LOBBY_ITEM_SHADAT,Shadat,شدات
+LOBBY_ITEM_GEMS,Gems,جواهر
+LOBBY_ITEM_OUTFITS,Outfits,بدلات
+LOBBY_ITEM_STREAK,Daily streak,سلسلة يومية
+LOBBY_ITEM_LEVEL,Level,المستوى
+LOBBY_ITEM_XP,XP,خبرة
+LOBBY_OPEN_GIFTS,Open daily gifts,افتح الهدايا اليومية
+LOBBY_GIFTS,Gifts,الهدايا
+LOBBY_PASS,Royal Pass,البطاقة الملكية
+LOBBY_PASS_SUB,"Battle Pass — free track, rewards by level",بطاقة المعركة — مسار مجاني، مكافآت حسب المستوى
+LOBBY_PASS_PROGRESS,Your level %d of %d,مستواك %d من %d
+LOBBY_PASS_LEVEL,Level %d · %d Shadat,المستوى %d · %d شدة
+LOBBY_MISSIONS,Missions,المهام
+LOBBY_MISSIONS_SUB,"Complete missions, claim Shadat",أكمل المهام واستلم الشدات
+LOBBY_MISSION_KILLS,Kills %d/%d · %d Shadat,قتلات %d/%d · %d شدة
+LOBBY_MISSION_WINS,Wins %d/%d · %d Shadat,فوز %d/%d · %d شدة
+LOBBY_MISSION_MATCHES,Matches %d/%d · %d Shadat,مباريات %d/%d · %d شدة
+LOBBY_MISSION_HEADSHOTS,Headshots %d/%d · %d Shadat,هيدشوت %d/%d · %d شدة
+LOBBY_CLAIM,Claim,استلام
+LOBBY_CLAIMED,Claimed,تم الاستلام
+LOBBY_LOCKED,Locked,مقفل
+TOUCH_MOVE,Move,حركة
+TOUCH_EDIT_HINT2,Drag the stick or a button to move it. Select one to resize it.,اسحب العصا أو أي زر لنقله. اختر عنصرًا لتغيير حجمه.
+MAP_VILLAGE,Village,القرية
+MAP_VILLAGE_BLURB,"Houses, market, minaret and fields",بيوت وسوق ومئذنة وحقول
+MODE_ELIM,Elimination,إقصاء
+HUD_ALIVE,%d alive,%d أحياء

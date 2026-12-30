@@ -57,7 +57,7 @@ var movement: MovementConfig
 var loadout: Array[WeaponData] = []
 ## Players choose their primary (Loadouts.make); off: everyone gets `loadout`.
 var use_primaries: bool = false
-## GameMode.FFA or TDM (set before start()); friendly fire is a host setting.
+## The match's GameMode (set before start()); friendly fire is a host setting.
 var game_mode: int = GameMode.FFA
 var friendly_fire: bool = false
 var bot_difficulty: int = BotBrain.Difficulty.NORMAL
@@ -173,6 +173,7 @@ func start(port: int, movement_config: MovementConfig, weapons: Array[WeaponData
 	world.kills_score_for_team = game_mode == GameMode.TDM
 	world.friendly_fire = friendly_fire and game_mode != GameMode.WAVES
 	world.respawn_ticks = GameMode.respawn_ticks(game_mode)
+	world.respawn_enabled = game_mode != GameMode.ELIM
 	world.configure(_rng.randi(), movement, spawns, spots)
 	if game_mode == GameMode.CTF:
 		world.configure_flags(flag_bases)
@@ -304,6 +305,12 @@ func team_counts(except: int = 0) -> PackedInt32Array:
 ## Adds or removes bots to match _bots_wanted().
 func update_bot_fill() -> void:
 	if waves != null:  # co-op: the waves bring their own bots
+		_broadcast_roster()
+		return
+	if game_mode == GameMode.ELIM and (phase == MatchPhase.PLAYING or phase == MatchPhase.SUDDEN_DEATH):
+		# Elimination: the field is frozen once play starts — a joining
+		# human must not remove a living bot, nor a leaving one add a
+		# fresh bot. Fill resumes after the match, for the next one.
 		_broadcast_roster()
 		return
 	var wanted := _bots_wanted()
@@ -612,6 +619,9 @@ func _update_phase() -> void:
 				if decided != 0:
 					_end_match(decided)
 				return
+			if game_mode == GameMode.ELIM:
+				_update_elim()
+				return
 			var scores := _victory_scores()
 			var top := -999
 			for id in scores:
@@ -625,6 +635,9 @@ func _update_phase() -> void:
 				else:
 					_set_phase(MatchPhase.SUDDEN_DEATH, world.tick + Balance.MODES.sudden_death_ticks)
 		MatchPhase.SUDDEN_DEATH:
+			if game_mode == GameMode.ELIM:
+				_update_elim()
+				return
 			var lead := MatchPhase.leader(_victory_scores())
 			if lead != 0:
 				_end_match(lead)
@@ -656,6 +669,48 @@ func _victory_scores() -> Dictionary:
 	return {1: world.team_scores[0], 2: world.team_scores[1]}
 
 
+## Elimination: the combatants still standing.
+func _alive_ids() -> Array[int]:
+	var out: Array[int] = []
+	for id in world.players:
+		if world.players[id].state.alive:
+			out.append(id)
+	return out
+
+
+## Elimination at the time limit: only survivors can win on score, so a
+## dead player's kill lead does not take the match.
+func _alive_scores() -> Dictionary:
+	var out := {}
+	for id in _alive_ids():
+		out[id] = world.scores.get(id, 0)
+	return out
+
+
+## Elimination, one tick of PLAYING or SUDDEN_DEATH: the last combatant
+## standing wins, nobody standing (the last two died together) is a draw.
+## A lone combatant from the start does not win by default — the match
+## waits for an opponent, and the time limit then decides. At the time
+## limit the leading survivor wins; a tie goes to sudden death, where the
+## next score (or the last survivor) decides, then a draw.
+func _update_elim() -> void:
+	var alive := _alive_ids()
+	if world.players.size() >= 2 and alive.size() <= 1:
+		_end_match(alive[0] if alive.size() == 1 else 0)
+	elif phase == MatchPhase.SUDDEN_DEATH:
+		var lead := MatchPhase.leader(_alive_scores())
+		if lead != 0:
+			_end_match(lead)
+		elif world.tick >= phase_ends_tick:
+			_end_match(0)  # draw
+	elif world.tick >= phase_ends_tick:
+		var lead := MatchPhase.leader(_alive_scores())
+		if lead != 0:
+			_end_match(lead)
+		else:
+			_set_phase(MatchPhase.SUDDEN_DEATH, world.tick + Balance.MODES.sudden_death_ticks)
+
+
 ## PLAN §2.6: results go to every client (reliable) and to the host's own
 ## presentation; each carries a unique result id for idempotent profiles.
 ## `lead`: the winning player id (FFA) or team + 1 (team modes); 0 = draw.
@@ -675,13 +730,24 @@ func _end_match(lead: int) -> void:
 				"shots": l.shots, "hits": l.hits, "damage_dealt": l.damage_dealt, "damage_taken": l.damage_taken,
 				"best_streak": l.best_streak, "weapon_kills": l.weapon_kills,
 				"team": world.players[id].team if teams and world.players.has(id) else GameMode.NO_TEAM})
-	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.score > b.score)
+	# Elimination's winner may not top the kill score; they still head the
+	# table (the panel's winner line reads their row).
+	var by_standing := func(a: Dictionary, b: Dictionary) -> bool:
+		if game_mode == GameMode.ELIM and (a.id == winner) != (b.id == winner):
+			return a.id == winner
+		return a.score > b.score
+	rows.sort_custom(by_standing)
 	# Every human keeps a row (their profile reads it); bots fill what's left.
 	if rows.size() > Protocol.MAX_RESULT_ROWS:
 		var humans := rows.filter(func(r: Dictionary) -> bool: return not r.bot)
 		var bots := rows.filter(func(r: Dictionary) -> bool: return r.bot)
-		rows = humans + bots.slice(0, maxi(Protocol.MAX_RESULT_ROWS - humans.size(), 0))
-		rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.score > b.score)
+		var kept: Array = humans + bots.slice(0, maxi(Protocol.MAX_RESULT_ROWS - humans.size(), 0))
+		if winner != 0 and not kept.any(func(r: Dictionary) -> bool: return r.id == winner):
+			for r: Dictionary in rows:
+				if r.id == winner:
+					kept[kept.size() - 1] = r
+		rows = kept
+		rows.sort_custom(by_standing)
 	var result_id := "%08x-%08x" % [_instance_id, match_id]
 	Log.i("server", "match %s over after %.0f s: winner %d, team %d, team scores %s" % [result_id,
 			(world.tick - _play_started_tick) / float(Sim.TICK_RATE), winner, winner_team, world.team_scores])
@@ -864,6 +930,11 @@ func _on_message(id: int, data: PackedByteArray) -> void:
 				c.loaded = true
 				var joined := world.add_player(c.player_id, _loadout_for(c.primary), c.name, false)
 				_join_team(joined, c.restored_team if c.restored_team >= 0 else team_plan.get(c.uuid, -1))
+				if game_mode == GameMode.ELIM and (phase == MatchPhase.PLAYING or phase == MatchPhase.SUDDEN_DEATH):
+					# No fresh life mid-elimination, joiner or reconnect
+					# alike (disconnecting must not dodge a death); they
+					# watch the rest and play the next match.
+					world.eliminate(joined)
 				joined.character = c.character
 				joined.color = c.color
 				stats.add_player(c.player_id, c.name, false, world.tick)

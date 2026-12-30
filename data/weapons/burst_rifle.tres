@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = &"burst_rifle"
-display_name = "Burst Rifle"
+display_name = "AKM"
 fire_mode = 2
 is_power_weapon = false
 ticks_between_shots = 20

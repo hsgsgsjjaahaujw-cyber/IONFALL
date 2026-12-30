@@ -53,6 +53,7 @@ var _scope: float = 0.0  ## 0 = hip, 1 = fully scoped
 var _scope_overlay: bool = false
 var _score: int = 0
 var _respawn_ticks: int = 0
+var _alive_count: int = -1  ## elimination: combatants standing; -1 in other modes
 var _objective: String = ""
 var _objective_color := Color.WHITE
 var _timer_seconds: int = 0
@@ -178,6 +179,13 @@ func set_prompt(text: String) -> void:
 func set_objective(text: String, color: Color = UiStyle.TEXT) -> void:
 	_objective = text
 	_objective_color = color
+
+
+## Elimination: how many combatants still stand (-1: not elimination).
+## Shown on the objective line while alive and instead of the respawn
+## countdown once eliminated.
+func set_alive_count(n: int) -> void:
+	_alive_count = n
 
 
 func set_slots(names: PackedStringArray, current: int, ids: PackedStringArray = PackedStringArray()) -> void:
@@ -528,6 +536,10 @@ func _draw_weapon() -> void:
 
 func _draw_respawn(c: Vector2) -> void:
 	var s := _scale
+	if _alive_count >= 0:  # elimination: no respawn, just who is left
+		_text(c + Vector2(0, 90 * s), (tr("HUD_ALIVE") % _alive_count).to_upper(), 20,
+				UiStyle.TEXT_DIM, HORIZONTAL_ALIGNMENT_CENTER)
+		return
 	var secs := ceili(_respawn_ticks / float(Sim.TICK_RATE))
 	if secs > 3600:  # co-op: back when the wave is cleared, not on a timer
 		_text(c + Vector2(0, 90 * s), tr("HUD_WAVE_WAIT").to_upper(), 20, UiStyle.TEXT_DIM, HORIZONTAL_ALIGNMENT_CENTER)

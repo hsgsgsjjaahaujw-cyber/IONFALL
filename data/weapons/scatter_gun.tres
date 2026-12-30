@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = &"scatter_gun"
-display_name = "Scatter Gun"
+display_name = "S686"
 fire_mode = 1
 is_power_weapon = false
 ticks_between_shots = 48

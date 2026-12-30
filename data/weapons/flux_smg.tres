@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = &"flux_smg"
-display_name = "Flux SMG"
+display_name = "MP5"
 fire_mode = 0
 is_power_weapon = false
 ticks_between_shots = 4

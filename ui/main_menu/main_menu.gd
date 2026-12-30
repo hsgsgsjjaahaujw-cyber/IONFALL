@@ -58,6 +58,7 @@ var _online_error: String = ""
 var _listing: bool = false
 var _profile_panel := ProfilePanel.new()
 var _shop_panel := ShopPanel.new()
+var _lobby_panels: Array = []
 var _coins_button: Button
 var _settings := SettingsMenu.new()
 var _quit_panel: Control  ## "Quit IONFALL?", from Back on the home page
@@ -86,6 +87,11 @@ func _ready() -> void:
 	move_child(_version_label, -1)
 	add_child(_profile_panel)
 	add_child(_shop_panel)
+	for kind in [LobbyPanel.Kind.WEAPONS, LobbyPanel.Kind.INVENTORY, LobbyPanel.Kind.PASS, LobbyPanel.Kind.MISSIONS]:
+		var panel := LobbyPanel.new(kind)
+		panel.closed.connect(_update_player_card)
+		add_child(panel)
+		_lobby_panels.append(panel)
 	add_child(_settings)
 	_quit_panel = _make_quit_panel()
 	add_child(_quit_panel)
@@ -213,6 +219,64 @@ func _build_home() -> void:
 	_notices.add_child(storage)
 	_update_notice = UpdateNotice.new()
 	_notices.add_child(_update_notice)
+
+	# MX1 lobby: side rail (missions/pass/shop/gifts/weapons/inventory),
+	# mode cards that set mode+map and start, and a big quick-play button.
+	var lobby := HBoxContainer.new()
+	lobby.add_theme_constant_override("separation", 16)
+	column.add_child(lobby)
+	var rail := VBoxContainer.new()
+	rail.add_theme_constant_override("separation", 8)
+	lobby.add_child(rail)
+	var rail_items := [
+		["LOBBY_MISSIONS", func() -> void: _lobby_panels[3].open()],
+		["LOBBY_PASS", func() -> void: _lobby_panels[2].open()],
+		["SHOP_TITLE", _shop_panel.open],
+		["LOBBY_GIFTS", _shop_panel.open],
+		["LOBBY_WEAPONS", func() -> void: _lobby_panels[0].open()],
+		["LOBBY_INVENTORY", func() -> void: _lobby_panels[1].open()],
+		["MENU_SETTINGS", _settings.open],
+	]
+	for item in rail_items:
+		var b := UiStyle.menu_button(item[0], &"GhostButton")
+		b.custom_minimum_size = Vector2(230, 46)
+		b.set_meta("ui_key", item[0])
+		b.pressed.connect(item[1])
+		rail.add_child(b)
+	var modes_box := VBoxContainer.new()
+	modes_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	modes_box.add_theme_constant_override("separation", 10)
+	lobby.add_child(modes_box)
+	modes_box.add_child(MenuKit.section("LOBBY_CHOOSE_MODE"))
+	var mode_row := HBoxContainer.new()
+	mode_row.add_theme_constant_override("separation", 12)
+	modes_box.add_child(mode_row)
+	var mode_cards := [
+		["LOBBY_MODE_TDM", "LOBBY_MODE_TDM_SUB", "tdm", "city"],
+		["LOBBY_MODE_ELIM", "LOBBY_MODE_ELIM_SUB", "elim", "village"],
+		["LOBBY_MODE_WAVES", "LOBBY_MODE_WAVES_SUB", "waves", "city"],
+		["LOBBY_MODE_FFA", "LOBBY_MODE_FFA_SUB", "ffa", "village"],
+	]
+	for mc in mode_cards:
+		var thumb: Texture2D = load(Maps.LIST[mc[3]].thumb) if Maps.has(mc[3]) and Maps.LIST[mc[3]].has("thumb") else null
+		var tile := MenuTile.make(mc[0], mc[1], "", thumb)
+		tile.custom_minimum_size = Vector2(200, 130)
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var mode_id: String = mc[2]
+		var map_id: String = mc[3]
+		tile.pressed.connect(func() -> void:
+			Settings.set_value("profile", "mode", mode_id)
+			if Maps.has(map_id):
+				Settings.set_value("profile", "map", map_id)
+			Settings.save_settings()
+			_start_solo())
+		mode_row.add_child(tile)
+	var quick := UiStyle.menu_button("LOBBY_QUICK_START", &"PrimaryButton")
+	quick.custom_minimum_size = Vector2(420, 68)
+	quick.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	quick.set_meta("ui_key", "LOBBY_QUICK_START")
+	quick.pressed.connect(_start_solo)
+	modes_box.add_child(quick)
 
 	var cards := HBoxContainer.new()
 	cards.name = "Cards"

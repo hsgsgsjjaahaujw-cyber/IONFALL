@@ -6,7 +6,7 @@ extends RefCounted
 
 const DEFAULT := "city"
 ## Maps offered in the menu, in order.
-const PLAYABLE := ["city", "station", "spire", "foundry"]
+const PLAYABLE := ["city", "village", "station", "spire", "foundry"]
 const LIST := {
 	"city": {
 		"name": "MAP_CITY",
@@ -15,6 +15,15 @@ const LIST := {
 		"thumb": "res://ui/maps/foundry.png",
 		"gameplay": "res://maps/city/gameplay.tscn",
 		"presentation": "res://maps/city/presentation.tscn",
+		"exposure": 1.0,
+	},
+	"village": {
+		"name": "MAP_VILLAGE",
+		"blurb": "MAP_VILLAGE_BLURB",
+		# TODO(MX1): dedicated thumbnail; reuses Foundry's for now.
+		"thumb": "res://ui/maps/foundry.png",
+		"gameplay": "res://maps/village/gameplay.tscn",
+		"presentation": "res://maps/village/presentation.tscn",
 		"exposure": 1.0,
 	},
 	"station": {

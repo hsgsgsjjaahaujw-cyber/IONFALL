@@ -20,6 +20,39 @@ const STRIDE := {"walk": 1.9, "sprint": 2.6}
 const BELOW_METRES := 2.5  ## sounds this far under the listener get the Below bus
 ## Take-offs faster than any jump (6 m/s) come from a jump pad.
 const PAD_LAUNCH_SPEED := 8.0
+## Per-weapon voice (MX1): the generated shots share one synthesis recipe,
+## so each weapon is given its own character at play time instead of new
+## audio files — pitch (also stretches/shortens the shot), volume, the 3D
+## attenuation low-pass cutoff, how far it carries (unit/range), an
+## optional layered sub-boom from an existing stream, and scheduled echo
+## repeats [delay s, volume dB, pitch factor] for the heavy guns.
+## Keyed by stream name (the arc launcher's stream is "arc_launch").
+const WEAPON_PROFILES := {
+	# Reference energy rifle: unprocessed.
+	"pulse_rifle": {"pitch": 1.0, "volume": 0.0, "cutoff": 20500.0, "unit": 6.0, "range": 70.0},
+	# Sharper and snappier, so the triple tap reads as its own gun.
+	"burst_rifle": {"pitch": 1.18, "volume": -1.0, "cutoff": 18000.0, "unit": 6.0, "range": 70.0},
+	# Light, fast buzz that fades sooner than the rifles.
+	"flux_smg": {"pitch": 1.38, "volume": -3.5, "cutoff": 11000.0, "unit": 4.5, "range": 48.0},
+	# Explosive boom: pitched down, muffled top, a short sub-boom layered
+	# under it and one dull slap-back echo.
+	"scatter_gun": {"pitch": 0.7, "volume": 3.0, "cutoff": 5200.0, "unit": 9.0, "range": 85.0,
+			"layer": ["explosion", -13.0, 1.7], "echoes": [[0.16, -18.0, 0.92]]},
+	# Deep crack heard across the map, with a rolling two-step echo.
+	"rail_sniper": {"pitch": 0.8, "volume": 2.5, "cutoff": 8500.0, "unit": 11.0, "range": 130.0,
+			"echoes": [[0.19, -11.0, 0.94], [0.42, -19.0, 0.88]]},
+	# Sharp, bright crack.
+	"mag_pistol": {"pitch": 1.28, "volume": -0.5, "cutoff": 20500.0, "unit": 5.0, "range": 60.0},
+	# Heavy thump launch: lowest pitch, darkest filter, sub layer + echo.
+	"arc_launch": {"pitch": 0.62, "volume": 2.0, "cutoff": 4200.0, "unit": 9.0, "range": 90.0,
+			"layer": ["explosion", -16.0, 1.2], "echoes": [[0.28, -17.0, 0.9]]},
+	# Dull throw whoosh, kept close and quiet-ish.
+	"frag_grenade": {"pitch": 0.88, "volume": 1.0, "cutoff": 7000.0, "unit": 5.0, "range": 55.0},
+	# Short swing, only really audible up close.
+	"melee": {"pitch": 0.92, "volume": 1.0, "cutoff": 9000.0, "unit": 4.0, "range": 40.0},
+}
+## Weapon id -> stream name, where they differ.
+const WEAPON_STREAMS := {"arc_launcher": "arc_launch"}
 
 var listener: Node3D  ## the camera: listener position for occlusion
 
@@ -30,6 +63,9 @@ var _meta: Dictionary = {}  ## voice -> {category, priority, started, source, ne
 var _steps: Dictionary = {}  ## player id -> {pos, dist, airborne, sliding}
 var _rays_this_frame: int = 0
 var _music: AudioStreamPlayer
+## Scheduled echo repeats: {at (msec), sound, position, category,
+## priority, volume, pitch, cutoff, unit, range}.
+var _pending: Array = []
 
 
 func _ready() -> void:
@@ -58,8 +94,42 @@ func _ready() -> void:
 
 
 ## A positional sound. Higher `priority` wins when voices run out: nearby
-## enemy gunfire/footsteps > own weapon > world > ambience.
+## enemy gunfire/footsteps > own weapon > world > ambience. Weapon shots
+## (category "Weapons", stream named after the weapon) get their
+## WEAPON_PROFILES voice: pitch/filter/range, layered sub-boom and echoes.
 func play_at(sound: String, position: Vector3, category: String, priority: int, volume_db: float = 0.0) -> void:
+	var profile: Dictionary = WEAPON_PROFILES.get(sound, {}) if category == "Weapons" else {}
+	if profile.is_empty():
+		_play(sound, position, category, priority, volume_db, randf_range(0.96, 1.04), 20500.0, 6.0, 70.0)
+		return
+	# Tighter pitch variation than other sounds, so each gun keeps its voice.
+	var pitch: float = profile.pitch * randf_range(0.97, 1.03)
+	_play(sound, position, category, priority, volume_db + profile.volume, pitch,
+			profile.cutoff, profile.unit, profile.range)
+	if profile.has("layer"):
+		var layer: Array = profile.layer
+		_play(layer[0], position, category, maxi(priority - 1, 0), volume_db + layer[1],
+				layer[2], profile.cutoff, profile.unit, profile.range)
+	for echo: Array in profile.get("echoes", []):
+		_pending.append({"at": Time.get_ticks_msec() + int(echo[0] * 1000.0), "sound": sound,
+				"position": position, "category": category, "priority": maxi(priority - 1, 0),
+				"volume": volume_db + profile.volume + echo[1], "pitch": pitch * echo[2],
+				"cutoff": profile.cutoff * 0.6, "unit": profile.unit, "range": profile.range})
+
+
+## A weapon shot by weapon id (data/weapons), for callers that have the id
+## rather than the stream name.
+func play_weapon(weapon: String, position: Vector3, priority: int, volume_db: float = 0.0) -> void:
+	play_at(WEAPON_STREAMS.get(weapon, weapon), position, "Weapons", priority, volume_db)
+
+
+## The voice profile for a weapon id, or {} if it has none.
+static func weapon_profile(weapon: String) -> Dictionary:
+	return WEAPON_PROFILES.get(WEAPON_STREAMS.get(weapon, weapon), {})
+
+
+func _play(sound: String, position: Vector3, category: String, priority: int, volume_db: float,
+		pitch: float, cutoff: float, unit: float, range_m: float) -> void:
 	var stream: AudioStream = _streams.get(sound)
 	if stream == null:
 		return
@@ -69,7 +139,11 @@ func play_at(sound: String, position: Vector3, category: String, priority: int, 
 	v.stream = stream
 	v.global_position = position
 	v.volume_db = volume_db
-	v.pitch_scale = randf_range(0.96, 1.04)
+	v.pitch_scale = pitch
+	# Reset every per-voice setting: voices are reused across categories.
+	v.attenuation_filter_cutoff_hz = cutoff
+	v.unit_size = unit
+	v.max_distance = range_m
 	_meta[v] = {"category": category, "priority": priority, "started": Time.get_ticks_msec(), "next_check": 0.0}
 	v.bus = _occluded_bus(category, position)
 	v.play()
@@ -139,6 +213,14 @@ func forget_player(id: int) -> void:
 
 func _process(_delta: float) -> void:
 	_rays_this_frame = 0
+	# Weapon echo repeats (rail sniper, scatter gun, arc launcher).
+	var now_msec := Time.get_ticks_msec()
+	for i in range(_pending.size() - 1, -1, -1):
+		var p: Dictionary = _pending[i]
+		if now_msec >= p.at:
+			_pending.remove_at(i)
+			_play(p.sound, p.position, p.category, p.priority, p.volume, p.pitch,
+					p.cutoff, p.unit, p.range)
 	# Re-check occlusion for longer sounds every 100 ms.
 	var now := Time.get_ticks_msec() / 1000.0
 	for v in _voices:

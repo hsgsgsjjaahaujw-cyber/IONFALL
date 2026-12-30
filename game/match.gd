@@ -986,10 +986,30 @@ func _flag_carrier_at(id: int) -> Vector3:
 	return v.global_position if v != null else _position_of(id)
 
 
-## The mode's objective line (PLAN §2.4): CTF flag status, co-op wave.
+## Elimination: combatants still standing, as this side sees them (the
+## server's world, or a client's snapshot states plus its own).
+func _alive_count() -> int:
+	var n := 0
+	if server != null:
+		for p: SimPlayer in server.world.players.values():
+			n += 1 if p.state.alive else 0
+		return n
+	for st: PlayerSimState in _remote_cache.values():
+		n += 1 if st.alive else 0
+	if not spectating() and client.server_state != null and client.server_state.alive:
+		n += 1
+	return n
+
+
+## The mode's objective line (PLAN §2.4): CTF flag status, co-op wave,
+## elimination's alive count.
 func _update_objective() -> void:
 	var mode := _game_mode()
-	if mode == GameMode.CTF:
+	var alive := _alive_count() if mode == GameMode.ELIM else -1
+	hud.set_alive_count(alive)
+	if mode == GameMode.ELIM:
+		hud.set_objective(tr("HUD_ALIVE") % alive, UiStyle.ACCENT)
+	elif mode == GameMode.CTF:
 		var flags: Array = server.world.flags if server != null else client.flags
 		var my_team := _team_of(local_id())
 		if flags.size() < 2 or my_team > 1:
@@ -1069,7 +1089,8 @@ func _update_match_ui(delta: float) -> void:
 		_death_label.visible = true
 	else:
 		_death_label.visible = false
-	var choosing := dead and not _results.visible
+	# Elimination has no next spawn to choose a primary for.
+	var choosing := dead and not _results.visible and _game_mode() != GameMode.ELIM
 	input.keep_cursor = choosing
 	if choosing != _loadout_bar.visible:
 		_loadout_bar.visible = choosing

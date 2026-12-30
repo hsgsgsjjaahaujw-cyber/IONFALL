@@ -27,6 +27,10 @@ var scores: Dictionary = {}  ## net_id -> int
 ## TDM (PLAN §2.4): team scores; kills score for the killer's team.
 var team_scores := PackedInt32Array([0, 0])
 var respawn_ticks: int = Balance.MODES.ffa_respawn_ticks
+## Off in elimination: the dead stay dead until reset_match() (the next
+## match), and their respawn_tick is NO_RESPAWN_TICK.
+var respawn_enabled: bool = true
+const NO_RESPAWN_TICK := 0x7FFFFFFF
 ## Players block each other (PLAN §2.2): overlapping living players are
 ## pushed apart every tick (_separate_players).
 var player_collision: bool = true
@@ -174,6 +178,21 @@ func respawn(p: SimPlayer) -> void:
 	_spawn(p)
 
 
+## Elimination: `p` is out for the rest of the match, with no kill credit
+## and no death event (a late joiner or reconnect during play starts
+## eliminated; the next match's reset_match() brings everyone back).
+func eliminate(p: SimPlayer) -> void:
+	var s := p.state
+	s.alive = false
+	s.move_state = PlayerSimState.Move.DEAD
+	s.velocity = Vector3.ZERO
+	s.health = 0.0
+	s.shield = 0.0
+	s.respawn_tick = NO_RESPAWN_TICK
+	_drop_power_weapon(p)
+	_drop_flag(p)
+
+
 func remove_player(net_id: int) -> void:
 	var p: SimPlayer = players.get(net_id)
 	if p == null:
@@ -229,7 +248,7 @@ func step(commands: Dictionary, stalled: Dictionary = {}) -> void:
 		if ActionInput.has(executed, PlayerCommand.Action.INTERACT):
 			interacting[id] = true
 		if not p.state.alive:
-			if tick >= p.state.respawn_tick:
+			if respawn_enabled and tick >= p.state.respawn_tick:
 				_spawn(p)
 			continue
 		for shot in PlayerSimulation.step(p, cmd, executed, match_seed):
@@ -605,7 +624,7 @@ func _kill(victim: SimPlayer, attacker_id: int, w: WeaponData, headshot: bool) -
 	s.alive = false
 	s.move_state = PlayerSimState.Move.DEAD
 	s.velocity = Vector3.ZERO
-	s.respawn_tick = tick + respawn_ticks
+	s.respawn_tick = tick + respawn_ticks if respawn_enabled else NO_RESPAWN_TICK
 	_recent_deaths.append([s.position, tick])
 	# Death attribution (PLAN §2.4): 1. an enemy's weapon → that enemy;
 	# 2. your own explosive → suicide; 3. environment → the last enemy who

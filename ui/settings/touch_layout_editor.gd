@@ -1,8 +1,10 @@
 class_name TouchLayoutEditor
 extends Control
-## Touch layout editor (PLAN §3.11): drag the buttons, resize the selected
-## one, set the opacity of all; Reset restores the defaults. Saves to
-## settings input/touch_layout and input/touch_opacity on Done.
+## Touch layout editor (PLAN §3.11): drag the move stick and the buttons
+## (fire, grenade, swap, reload, jump, crouch, scope, interact) anywhere,
+## resize the selected one, set the opacity of all; Reset restores the
+## defaults. Saves to settings input/touch_layout and input/touch_opacity
+## on Done, and the match applies it live through Events.settings_changed.
 
 signal closed
 
@@ -10,6 +12,7 @@ var _controls := TouchControls.new()
 var _size_slider := HSlider.new()
 var _opacity_slider := HSlider.new()
 var _hint: Label
+var _selected_label: Label
 
 
 func _init() -> void:
@@ -33,8 +36,10 @@ func _init() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
 	panel.add_child(box)
-	_hint = UiStyle.label("TOUCH_EDIT_HINT", &"DimLabel", HORIZONTAL_ALIGNMENT_CENTER)
+	_hint = UiStyle.label("TOUCH_EDIT_HINT2", &"DimLabel", HORIZONTAL_ALIGNMENT_CENTER)
 	box.add_child(_hint)
+	_selected_label = UiStyle.label("", &"DimLabel", HORIZONTAL_ALIGNMENT_CENTER)
+	box.add_child(_selected_label)
 	for row: Array in [["TOUCH_EDIT_SIZE", _size_slider, TouchControls.MIN_SCALE, TouchControls.MAX_SCALE],
 			["SETTING_TOUCH_OPACITY", _opacity_slider, 0.3, 1.0]]:
 		var line := HBoxContainer.new()
@@ -83,6 +88,7 @@ func open() -> void:
 func _select(id: String) -> void:
 	_size_slider.editable = not id.is_empty()
 	_size_slider.set_value_no_signal(_controls.scale_of(id) if not id.is_empty() else 1.0)
+	_selected_label.text = tr(TouchControls.label_of(id)) if not id.is_empty() else ""
 
 
 func _input(event: InputEvent) -> void:

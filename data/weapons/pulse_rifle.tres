@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = &"pulse_rifle"
-display_name = "Pulse Rifle"
+display_name = "M416"
 fire_mode = 0
 is_power_weapon = false
 ticks_between_shots = 6
