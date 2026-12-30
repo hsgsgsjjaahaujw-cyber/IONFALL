@@ -442,7 +442,7 @@ func _traversal_inputs(p: SimPlayer, move: Vector3) -> int:
 
 
 ## No progress for 90 ticks → jump, then sidestep, then re-path, then
-## teleport to the nearest navmesh point (last resort, logged).
+## teleport clear of the spot (last resort, logged).
 func _stuck_recovery(tick: int, p: SimPlayer, move: Vector3) -> Vector3:
 	if tick < _sidestep_until:
 		return Vector3(-move.z, 0.0, move.x) if move.length_squared() > 0.01 else Vector3.RIGHT
@@ -467,10 +467,21 @@ func _stuck_recovery(tick: int, p: SimPlayer, move: Vector3) -> Vector3:
 				_path_goal = _nav.random_point() if goal == Goal.ROAM else _path_goal
 				_last_repath = -100000
 			_:
-				var spot := _nav.closest_point(p.state.position + Vector3(0.0, 1.0, 0.0))
+				# The closest navmesh point can be the trapped spot itself
+				# (under a ramp, against a platform face), so teleport to
+				# the nearest sampled point at least 4 m clear of it.
+				var from := p.state.position
+				var spot := _nav.closest_point(from + Vector3(0.0, 1.0, 0.0))
+				var best_d := INF
+				for i in 12:
+					var candidate := _nav.random_point()
+					var d := candidate.distance_to(from)
+					if d >= 4.0 and d < best_d:
+						best_d = d
+						spot = candidate
 				_world.teleport(p, spot + Vector3(0.0, 0.1, 0.0))
 				stuck_teleports += 1
-				print("BOT %d stuck at %s: teleported to %s" % [_id, p.state.position, spot])
+				print("BOT %d stuck at %s: teleported to %s" % [_id, from, spot])
 				_stuck_stage = 0
 				_path = []
 	_progress_pos = p.state.position
